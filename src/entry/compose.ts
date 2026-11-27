@@ -68,7 +68,6 @@ export function normalizeFolder(folder: string): string {
 
 /** Stands in for a removed command, so its line can tell it held one. No text holds it. */
 const COMMAND = "\u0000";
-const COMMANDS = /\u0000/g;
 
 /**
  * What a record of a journal is written from: the body of the template, without its properties
@@ -83,9 +82,18 @@ export function recordBody(template: string): string {
 	const marked = split(template).body.replace(/<%[\s\S]*?%>/g, COMMAND);
 	return marked
 		.split("\n")
-		.filter((line) => !line.includes(COMMAND) || line.replace(COMMANDS, "").trim() !== "")
-		.map((line) => line.replace(COMMANDS, ""))
+		.filter((line) => !line.includes(COMMAND) || withoutCommands(line).trim() !== "")
+		.map(withoutCommands)
 		.join("\n");
+}
+
+/**
+ * A line with the stand-ins of its commands taken out. Split and joined rather than matched: a
+ * pattern holding the stand-in is a control character in a regular expression, which the linter
+ * of Obsidian reports (`no-control-regex`).
+ */
+function withoutCommands(line: string): string {
+	return line.split(COMMAND).join("");
 }
 
 /** Splits a note into its frontmatter lines, fences excluded, and everything below. */
