@@ -83,6 +83,11 @@ export interface TrackerOptions {
 	 * triangle before the parent's name ([[expectation]] §12). A checklist ignores it.
 	 */
 	subtracks: boolean;
+	/**
+	 * Whether a closed cell of a table is filled with the colour of its track instead of
+	 * checked, as deep as its digit mark says ([[expectation]] §9). A checklist ignores it.
+	 */
+	heatmap: boolean;
 }
 
 /** Alignment of the first column: the track names and the corner title. */

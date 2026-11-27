@@ -288,3 +288,21 @@ export function cellMark(
 	const [only] = counted.values();
 	return only.closed === null ? null : only.mark;
 }
+
+/** The deepest fill of a heatmap: the colour of the track itself ([[expectation]] §9). */
+export const MAX_HEAT = 9;
+
+/**
+ * How deep a day of a heatmap is filled, 0 to `MAX_HEAT`, or `null` for a day that shows what
+ * it would show in a table ([[expectation]] §9). `mark` is the mark of the day as `cellMark`
+ * gives it.
+ *
+ * Only a closed day is filled. Its mark is the depth when it is a digit — `0` to `9`, the one
+ * sign a mark is cut to. A closed day with no mark, or of several entries, which shows no mark,
+ * is filled to the full. A mark that is no digit — an emoji, a letter — is shown as it is.
+ */
+export function heatLevel(state: CellState, mark: string | null): number | null {
+	if (state !== "done") return null;
+	if (mark === null) return MAX_HEAT;
+	return /^[0-9]$/.test(mark) ? Number(mark) : null;
+}

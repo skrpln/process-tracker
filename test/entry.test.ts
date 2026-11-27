@@ -13,6 +13,7 @@ import {
 	entryKey,
 	entryPreview,
 	findEntries,
+	heatLevel,
 	readDate,
 	readDays,
 	readDone,
@@ -391,6 +392,31 @@ describe("cellMark", () => {
 	it("counts no trace as a second entry of the day", () => {
 		const trace = entry({ path: "a.md", closed: "2026-09-15", mark: "4" });
 		assert.equal(cellMark([trace, entry({ path: "b.md", mark: "🔥" })], DAY), "🔥");
+	});
+});
+
+describe("heatLevel", () => {
+	it("fills a closed day to its digit", () => {
+		assert.equal(heatLevel("done", "0"), 0);
+		assert.equal(heatLevel("done", "4"), 4);
+		assert.equal(heatLevel("done", "9"), 9);
+	});
+
+	it("fills a closed day without a digit to the full", () => {
+		assert.equal(heatLevel("done", null), 9);
+	});
+
+	it("leaves a mark that is no digit to be shown as a mark", () => {
+		assert.equal(heatLevel("done", "🔥"), null);
+		assert.equal(heatLevel("done", "a"), null);
+		assert.equal(heatLevel("done", "3️⃣"), null);
+		assert.equal(heatLevel("done", "٣"), null);
+	});
+
+	it("fills no day that is not closed, whatever its mark", () => {
+		assert.equal(heatLevel("draft", "7"), null);
+		assert.equal(heatLevel("draft", null), null);
+		assert.equal(heatLevel("empty", null), null);
 	});
 });
 

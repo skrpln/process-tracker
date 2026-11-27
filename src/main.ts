@@ -246,10 +246,12 @@ export default class ProcessTrackerPlugin extends Plugin {
 			descendants: rows.descendants,
 			outline: rows.outline,
 			unfolded,
+			heatmap: options.heatmap,
 			dailyNotes: place === null ? new Map() : findDailyNotes(this.app, place, days),
 			dailyNotesCreatable: place !== null,
 			trackColor: options.trackColor,
-			stroke: options.stroke,
+			// A heatmap shows a run of closed days by its colour, with no thread through it.
+			stroke: options.stroke && !options.heatmap,
 			dates: options.dates,
 			title,
 			// The block decides for itself; where it says nothing, the settings do. A tree of

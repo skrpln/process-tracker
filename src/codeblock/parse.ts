@@ -38,6 +38,9 @@ export const DEFAULT_VIEW: ViewMode = "table";
 /** The rows stand in a list until the block asks for them to fold into a tree. */
 export const DEFAULT_SUBTRACKS = false;
 
+/** A closed day is checked until the block asks for it to be filled with colour. */
+export const DEFAULT_HEATMAP = false;
+
 const ALIGNMENTS: readonly NamesAlign[] = ["left", "center", "right"];
 
 const KNOWN_KEYS = [
@@ -56,6 +59,7 @@ const KNOWN_KEYS = [
 	"show",
 	"view",
 	"subtracks",
+	"heatmap",
 ];
 
 /**
@@ -71,7 +75,14 @@ const TABLE_ONLY_KEYS = [
 	"width",
 	"daily_note_dir",
 	"subtracks",
+	"heatmap",
 ];
+
+/**
+ * The parameters a heatmap does without: a closed day is a patch of colour, and a run of them
+ * shows by its colour, with no thread through it ([[expectation]] §4).
+ */
+const HEATMAP_IGNORED_KEYS = ["stroke"];
 
 /** Parses `key: value` lines of a code block into tracker options. */
 export function parseCodeBlock(source: string): ParseResult {
@@ -92,10 +103,11 @@ export function parseCodeBlock(source: string): ParseResult {
 		show: DEFAULT_SHOW,
 		view: DEFAULT_VIEW,
 		subtracks: DEFAULT_SUBTRACKS,
+		heatmap: DEFAULT_HEATMAP,
 	};
 	const seen = new Set<string>();
-	/** Which of the warnings are about a parameter only a table reads, by their place. */
-	const tableOnly = new Set<number>();
+	/** The parameter each warning about one is about, by its place among the warnings. */
+	const about = new Map<number, string>();
 
 	for (const rawLine of source.split("\n")) {
 		const line = rawLine.trim();
@@ -121,14 +133,27 @@ export function parseCodeBlock(source: string): ParseResult {
 		if (value === "") warnings.push(`Parameter "${key}" is empty, default is used.`);
 		else applyParameter(options, key, value, warnings);
 
-		if (TABLE_ONLY_KEYS.includes(key)) {
-			for (let index = said; index < warnings.length; index++) tableOnly.add(index);
-		}
+		for (let index = said; index < warnings.length; index++) about.set(index, key);
 	}
 
-	// The view is known only once the whole block is read: it may be named on the last line.
-	if (options.view !== "checklist") return { options, warnings };
-	return { options, warnings: warnings.filter((_, index) => !tableOnly.has(index)) };
+	// What the block does without is known only once the whole of it is read: the view or the
+	// heatmap may be named on the last line. A parameter it does without is passed over in
+	// silence, whatever it holds.
+	const ignored = ignoredKeys(options);
+	if (ignored.length === 0) return { options, warnings };
+	return {
+		options,
+		warnings: warnings.filter((_, index) => !ignored.includes(about.get(index) ?? "")),
+	};
+}
+
+/**
+ * The parameters this block has no use for: a checklist reads none of a table's
+ * ([[checklist-view]]), and a heatmap draws no thread.
+ */
+function ignoredKeys(options: TrackerOptions): readonly string[] {
+	if (options.view === "checklist") return TABLE_ONLY_KEYS;
+	return options.heatmap ? HEATMAP_IGNORED_KEYS : [];
 }
 
 function applyParameter(
@@ -152,6 +177,7 @@ function applyParameter(
 	if (key === "show") options.show = parseShow(value, warnings);
 	if (key === "view") options.view = parseView(value, warnings);
 	if (key === "subtracks") options.subtracks = parseSubtracks(value, warnings);
+	if (key === "heatmap") options.heatmap = parseHeatmap(value, warnings);
 }
 
 /**
@@ -192,6 +218,19 @@ export function parseSubtracks(value: string, warnings: string[] = []): boolean 
 
 	warnings.push(`Unknown value "subtracks: ${value}", "${DEFAULT_SUBTRACKS}" is used.`);
 	return DEFAULT_SUBTRACKS;
+}
+
+/**
+ * `heatmap: true | false` — whether a closed day is filled with the colour of its track, as deep
+ * as its digit mark says, instead of checked ([[expectation]] §9). Two words, as with `stroke`:
+ * anything else is said out loud.
+ */
+export function parseHeatmap(value: string, warnings: string[] = []): boolean {
+	const flag = value.toLowerCase();
+	if (flag === "true" || flag === "false") return flag === "true";
+
+	warnings.push(`Unknown value "heatmap: ${value}", "${DEFAULT_HEATMAP}" is used.`);
+	return DEFAULT_HEATMAP;
 }
 
 /**

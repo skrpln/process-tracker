@@ -12,6 +12,7 @@ import {
 	countedEntries,
 	entryId,
 	findEntries,
+	heatLevel,
 	standingIn,
 } from "../entry/state.ts";
 import type { EntryIndex } from "../entry/state.ts";
@@ -144,6 +145,19 @@ const NO_TRACKS: readonly string[] = Object.freeze([]);
  */
 export const OUTLINE_CLASS = "process-tracker--subtracks";
 
+/**
+ * Class of a frame whose closed days are filled with colour instead of checked: a heatmap
+ * ([[expectation]] §9). A cell asks it of its frame when it shows its day, at the render and at
+ * every repaint.
+ */
+export const HEATMAP_CLASS = "process-tracker--heatmap";
+
+/**
+ * Attribute a filled day of a heatmap carries its depth in, 0 to 9; the stylesheet mixes the
+ * colour of the patch by it.
+ */
+export const HEAT_ATTRIBUTE = "data-heat";
+
 /** Class of the slot before a track name in such a frame: a triangle, or room for one. */
 export const FOLD_CLASS = "process-tracker__fold";
 
@@ -200,6 +214,8 @@ export interface TrackerView {
 	outline: readonly OutlineRow[] | null;
 	/** The keys of the rows unfolded when the block is drawn. */
 	unfolded: ReadonlySet<string>;
+	/** Whether a closed day is filled with colour instead of checked ([[expectation]] §9). */
+	heatmap: boolean;
 	/** Colour of this table, for the tracks whose card names none. `null` — the theme decides. */
 	trackColor: string | null;
 	/** Whether a streak of closed days is threaded together ([[expectation]] §9). */
@@ -280,6 +296,7 @@ export function renderTracker(container: HTMLElement, view: TrackerView): Tracke
 	frame.style.setProperty("--pt-names-align", view.align);
 	setNamesWidth(frame, view.width);
 	if (view.outline !== null) frame.addClass(OUTLINE_CLASS);
+	if (view.heatmap) frame.addClass(HEATMAP_CLASS);
 
 	const names = frame.createEl("table", {
 		cls: "process-tracker__table process-tracker__names",
@@ -722,7 +739,13 @@ function showDay(cell: HTMLElement, own: readonly Entry[], nested: readonly Entr
 
 	const box = boxOf(cell);
 	if (box !== null) box.checked = state === "done";
-	showMark(cell, cellMark(own, date, nested));
+	const mark = cellMark(own, date, nested);
+	const heat = cell.closest(`.${HEATMAP_CLASS}`) === null ? null : heatLevel(state, mark);
+	// A filled day of a heatmap shows a sign with no glyph: the patch stands where the box
+	// stood, as a mark does, and the digit it is filled by is not written ([[rendering]]).
+	showMark(cell, heat === null ? mark : "");
+	if (heat === null) cell.removeAttribute(HEAT_ATTRIBUTE);
+	else cell.setAttr(HEAT_ATTRIBUTE, heat);
 	if (box === cell) showTask(cell.parentElement, state);
 }
 

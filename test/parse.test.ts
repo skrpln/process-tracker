@@ -10,6 +10,7 @@ import {
 	parseShow,
 	parseSort,
 	parseStartDate,
+	parseHeatmap,
 	parseStroke,
 	parseSubtracks,
 	parseTitle,
@@ -37,6 +38,7 @@ describe("parseCodeBlock", () => {
 			show: "all",
 			view: "table",
 			subtracks: false,
+			heatmap: false,
 		});
 		assert.deepEqual(warnings, []);
 	});
@@ -457,6 +459,47 @@ describe("subtracks", () => {
 	});
 });
 
+describe("heatmap", () => {
+	it("is off until the block asks for it", () => {
+		assert.equal(parseCodeBlock("days: 30").options.heatmap, false);
+	});
+
+	it("reads both words, in any case", () => {
+		assert.equal(parseCodeBlock("heatmap: true").options.heatmap, true);
+		assert.equal(parseCodeBlock("heatmap: True").options.heatmap, true);
+		assert.equal(parseCodeBlock("heatmap: false").options.heatmap, false);
+	});
+
+	it("warns about anything else and stays off", () => {
+		const { options, warnings } = parseCodeBlock("heatmap: hot");
+		assert.equal(options.heatmap, false);
+		assert.equal(warnings.length, 1);
+		assert.match(warnings[0], /heatmap: hot/);
+	});
+
+	it("warns on its own, so the same value can be checked outside a block", () => {
+		const warnings: string[] = [];
+		assert.equal(parseHeatmap("1", warnings), false);
+		assert.equal(warnings.length, 1);
+	});
+
+	it("says nothing about stroke, which it does without, wherever the two stand", () => {
+		assert.deepEqual(parseCodeBlock("heatmap: true\nstroke: maybe").warnings, []);
+		assert.deepEqual(parseCodeBlock("stroke: maybe\nstroke: true\nheatmap: true").warnings, []);
+	});
+
+	it("still warns about stroke in a table that is no heatmap", () => {
+		assert.equal(parseCodeBlock("heatmap: false\nstroke: maybe").warnings.length, 1);
+	});
+
+	it("keeps the other warnings of the block, in the order they stand", () => {
+		const { warnings } = parseCodeBlock("days: many\nstroke: maybe\nheatmap: true\ndates: up");
+		assert.equal(warnings.length, 2);
+		assert.match(warnings[0], /days/);
+		assert.match(warnings[1], /dates: up/);
+	});
+});
+
 describe("a checklist", () => {
 	it("reads the parameters a list has a use for", () => {
 		const { options, warnings } = parseCodeBlock(
@@ -476,7 +519,7 @@ describe("a checklist", () => {
 	it("says nothing about the parameters of a table, whatever they hold", () => {
 		const { warnings } = parseCodeBlock(
 			"view: checklist\ndays: many\ndates: sideways\nstroke: maybe\nalign: middle\n" +
-				"width: wide\ndaily_note_dir:\ndays: 3\nsubtracks: open",
+				"width: wide\ndaily_note_dir:\ndays: 3\nsubtracks: open\nheatmap: hot",
 		);
 		assert.deepEqual(warnings, []);
 	});

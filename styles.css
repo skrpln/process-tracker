@@ -455,6 +455,54 @@ body.theme-light .process-tracker {
 }
 
 /*
+ * A heatmap ([[expectation]] §9). A closed day is a patch of the colour of its track — the
+ * `track_color` of the card or the block on a coloured row, and otherwise the colour the theme
+ * gives its links — mixed with white as deep as its digit says: 9 is the colour itself, every
+ * lower digit paler, 0 the palest, still apart from an empty box.
+ *
+ * Two decisions of the operator after a look at the first version (2026-11-28). The colour of
+ * links, not of checkmarks: a theme may darken its checkbox against the page — Minimal does, by
+ * 5 % of lightness in the dark. And white, not the background of the note: between a dark page
+ * and a dark green there was room for steps of about 2 in Oklab ΔE, at the edge of what the eye
+ * tells apart, and 6 to 9 looked alike; towards white the steps are about 5. In a light theme
+ * the page is white, and the two are the same.
+ *
+ * The patch is the sign of a mark with no glyph, so it stands where the box stands and is as
+ * big. Its corners are those of the box, so an empty day, a draft and a filled day are one
+ * shape.
+ */
+.process-tracker__frame.process-tracker--heatmap {
+	--pt-heat-color: var(--link-color, var(--text-accent, var(--interactive-accent, currentColor)));
+}
+
+.process-tracker__frame.process-tracker--heatmap .process-tracker--colored {
+	--pt-heat-color: var(--pt-track-color);
+}
+
+.process-tracker .process-tracker__dates .process-tracker__cell[data-heat] .process-tracker__mark {
+	width: var(--checkbox-size, 1em);
+	min-width: 0;
+	border-radius: var(--checkbox-radius, 4px);
+	background-color: color-mix(
+		in srgb,
+		var(--pt-heat-color) var(--pt-heat-share, 100%),
+		#fff
+	);
+}
+
+/* The depth of a day: 15 % of the colour at 0, then even steps up to the whole of it at 9. */
+.process-tracker .process-tracker__cell[data-heat="0"] { --pt-heat-share: 15%; }
+.process-tracker .process-tracker__cell[data-heat="1"] { --pt-heat-share: 24%; }
+.process-tracker .process-tracker__cell[data-heat="2"] { --pt-heat-share: 34%; }
+.process-tracker .process-tracker__cell[data-heat="3"] { --pt-heat-share: 43%; }
+.process-tracker .process-tracker__cell[data-heat="4"] { --pt-heat-share: 53%; }
+.process-tracker .process-tracker__cell[data-heat="5"] { --pt-heat-share: 62%; }
+.process-tracker .process-tracker__cell[data-heat="6"] { --pt-heat-share: 72%; }
+.process-tracker .process-tracker__cell[data-heat="7"] { --pt-heat-share: 81%; }
+.process-tracker .process-tracker__cell[data-heat="8"] { --pt-heat-share: 91%; }
+.process-tracker .process-tracker__cell[data-heat="9"] { --pt-heat-share: 100%; }
+
+/*
  * A day with no daily note, where a click offers to create one. It looks like every other
  * number of the row; only the pointer says that it answers.
  */

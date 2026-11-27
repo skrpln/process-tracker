@@ -70,6 +70,7 @@ width: 180
 | `show`        | `all`, `due`                                                 | `all`       | Every track, or only the regular tracks that are due. |
 | `view`        | `table`, `checklist`                                         | `table`     | A table of days, or a checklist of one day — see "A checklist for the day". |
 | `subtracks`   | `true`, `false`                                              | `false`     | Folds the rows into a tree: a track stands under its parent, behind a triangle — see "Tracks inside tracks". |
+| `heatmap`     | `true`, `false`                                              | `false`     | Fills a checked day with the colour of its track, as deep as its `mark` digit says — see the note on `mark` below. |
 
 >[!tip] 
 > - the `track` option needs the [Dataview](https://github.com/blacksmithgu/obsidian-dataview) community plugin, and takes what a Dataview query takes: `FROM #health or #sport`, `FROM "Health"`, `WHERE priority > 2`, or a source and a condition together;
@@ -131,6 +132,8 @@ A click on an empty cell makes a note with `created` set to the day of the cell,
 > Entry notes made by version 0.2 and earlier have a `date` instead. They stay where they were: `date` stands in for a missing `created` and for a missing `closed`, and checking such a note changes `done` only.
 
 `mark` lets a day say how it went: a checked day shows the first sign of the value — a digit, a letter or an emoji — in place of its checkmark. `mark: 4` shows `4`, `mark: 🔥` shows 🔥; one sign fits in a cell, so `mark: 10` shows `1`. An outlined box keeps its box, and so does a day with several entries.
+
+To read a run of digits at a glance, add `heatmap: true` to the block. A checked day is then filled with colour instead of checked — the colour of its track, or for a track without one, the colour of links in your theme: `mark: 9` is the colour itself, lower digits are paler, down to `mark: 0`, the palest that still stands apart from an empty box. The digit itself is not written. A checked day with no digit, or with several entries, is filled to the full. A mark that is not a digit, such as 🔥, shows as usual, and so do empty and outlined boxes. `stroke` does nothing in a heatmap: a run of days shows by its colour.
 
 ### Entries as journal records
 
@@ -264,7 +267,7 @@ show: due
 - The list looks like any task list of your vault: your theme dresses it, and a checked track looks like a task that is done.
 - With `show: due` it lists the regular tracks that are due on that day. The period is counted to the day of the list, from what had been checked by then: a list for 5 November shows what was due on 5 November.
 - `title` puts a line above the list. Without it, a list with `start` shows its date, and a list of today shows no line.
-- `track`, `sort`, `show`, `entries` and `track_color` work as in a table. `days`, `dates`, `stroke`, `align`, `width`, `daily_note_dir` and `subtracks` have nothing to change in a list and are ignored.
+- `track`, `sort`, `show`, `entries` and `track_color` work as in a table. `days`, `dates`, `stroke`, `align`, `width`, `daily_note_dir`, `subtracks` and `heatmap` have nothing to change in a list and are ignored.
 
 > [!tip]
 > Want a click to check the box right away? **Click in a checklist** in the settings swaps the two gestures for checklists only: a plain click checks and unchecks, `Cmd`/`Ctrl` + click opens the entry.
