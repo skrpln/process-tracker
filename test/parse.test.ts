@@ -11,6 +11,7 @@ import {
 	parseSort,
 	parseStartDate,
 	parseStroke,
+	parseSubtracks,
 	parseTitle,
 	parseView,
 	parseWidth,
@@ -35,6 +36,7 @@ describe("parseCodeBlock", () => {
 			width: null,
 			show: "all",
 			view: "table",
+			subtracks: false,
 		});
 		assert.deepEqual(warnings, []);
 	});
@@ -430,6 +432,31 @@ describe("view", () => {
 	});
 });
 
+describe("subtracks", () => {
+	it("is off until the block asks for it", () => {
+		assert.equal(parseCodeBlock("days: 30").options.subtracks, false);
+	});
+
+	it("reads both words, in any case", () => {
+		assert.equal(parseCodeBlock("subtracks: true").options.subtracks, true);
+		assert.equal(parseCodeBlock("subtracks: TRUE").options.subtracks, true);
+		assert.equal(parseCodeBlock("subtracks: false").options.subtracks, false);
+	});
+
+	it("warns about anything else and stays off", () => {
+		const { options, warnings } = parseCodeBlock("subtracks: open");
+		assert.equal(options.subtracks, false);
+		assert.equal(warnings.length, 1);
+		assert.match(warnings[0], /subtracks: open/);
+	});
+
+	it("warns on its own, so the same value can be checked outside a block", () => {
+		const warnings: string[] = [];
+		assert.equal(parseSubtracks("yes", warnings), false);
+		assert.equal(warnings.length, 1);
+	});
+});
+
 describe("a checklist", () => {
 	it("reads the parameters a list has a use for", () => {
 		const { options, warnings } = parseCodeBlock(
@@ -449,7 +476,7 @@ describe("a checklist", () => {
 	it("says nothing about the parameters of a table, whatever they hold", () => {
 		const { warnings } = parseCodeBlock(
 			"view: checklist\ndays: many\ndates: sideways\nstroke: maybe\nalign: middle\n" +
-				"width: wide\ndaily_note_dir:\ndays: 3",
+				"width: wide\ndaily_note_dir:\ndays: 3\nsubtracks: open",
 		);
 		assert.deepEqual(warnings, []);
 	});

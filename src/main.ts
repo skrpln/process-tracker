@@ -50,11 +50,12 @@ import { createEntry, createRecord, setEntryDone } from "./entry/write.ts";
 import { TrackerBlock } from "./render/block.ts";
 import { ChecklistChild, renderChecklist } from "./render/checklist.ts";
 import { TrackerRenderChild } from "./render/child.ts";
+import { FoldChild, FoldMemory } from "./render/fold.ts";
 import { CellPointerChild } from "./render/pointer.ts";
 import type { CellTarget } from "./render/pointer.ts";
 import { ColumnResizeChild, writeWidth } from "./render/resize.ts";
 import {
-	cellOf,
+	cellsAt,
 	cellsOfRow,
 	cellsShowing,
 	descendantsOfRow,
@@ -77,7 +78,10 @@ import { closedDays } from "./tracks/due.ts";
 import { trackParents } from "./tracks/links.ts";
 import { selectTracks } from "./tracks/select.ts";
 import { toTrackCard } from "./tracks/source.ts";
+import { outlineRows } from "./tracks/outline.ts";
+import type { OutlineRow } from "./tracks/outline.ts";
 import { buildTrackTree, descendantsOf } from "./tracks/tree.ts";
+import type { TrackTree } from "./tracks/tree.ts";
 
 /**
  * How long Dataview has to stay silent before a block drawn during indexing asks for its rows
@@ -89,6 +93,11 @@ const INDEX_QUIET_MS = 500;
 /** The rows of a block, and what their cells are counted from. */
 interface BlockRows {
 	tracks: TrackCard[];
+	/**
+	 * Where each row stands in the tree of subtracks, row for row with `tracks`; `null` — the
+	 * rows are a plain list ([[nested-tracks]]).
+	 */
+	outline: OutlineRow[] | null;
 	/** The tracks below each row that has any ([[nested-tracks]]). */
 	descendants: Map<string, string[]>;
 	entries: EntryIndex;
@@ -111,6 +120,9 @@ export default class ProcessTrackerPlugin extends Plugin {
 	 * block.
 	 */
 	private readonly tables = new Set<HTMLElement>();
+
+	/** What is unfolded in the tables of subtracks, note by note, on this device. */
+	private readonly folds = new FoldMemory(this.app);
 
 	async onload(): Promise<void> {
 		this.settings = normalizeSettings(await this.loadData());
@@ -193,7 +205,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 				this.drawTable(block, options, rows, today, context, source, warnings);
 			}
 			renderWarnings(element, warnings);
-			return options.track === null && options.show !== "due" ? null : rowKey(rows.tracks);
+			return options.track === null && options.show !== "due" ? null : rowKey(rows);
 		} catch (error) {
 			renderError(element, error instanceof Error ? error.message : String(error));
 			return null;
@@ -225,20 +237,25 @@ export default class ProcessTrackerPlugin extends Plugin {
 		// ([[daily-notes]]).
 		const place = dailyNotePlace(this.app, options.dailyNoteDir, warnings);
 		const days = columns.map((column) => column.iso);
+		const unfolded = this.folds.unfoldedIn(sourcePath);
 
 		const elements = renderTracker(element, {
 			tracks: rows.tracks,
 			columns,
 			entries: rows.entries,
 			descendants: rows.descendants,
+			outline: rows.outline,
+			unfolded,
 			dailyNotes: place === null ? new Map() : findDailyNotes(this.app, place, days),
 			dailyNotesCreatable: place !== null,
 			trackColor: options.trackColor,
 			stroke: options.stroke,
 			dates: options.dates,
 			title,
-			// The block decides for itself; where it says nothing, the settings do.
-			align: options.align ?? this.settings.align,
+			// The block decides for itself; where it says nothing, the settings do. A tree of
+			// subtracks stands on the left whatever they say: centred, a subtrack would not
+			// stand in from its parent ([[nested-tracks]]).
+			align: rows.outline !== null ? "left" : (options.align ?? this.settings.align),
 			width: options.width,
 			trackTag: this.settings.trackTag,
 			trackFilter: options.track,
@@ -281,6 +298,13 @@ export default class ProcessTrackerPlugin extends Plugin {
 				this.names,
 			),
 		);
+		if (rows.outline !== null) {
+			block.hold(
+				new FoldChild(element, elements.frame, unfolded, (now) => {
+					this.folds.remember(sourcePath, now);
+				}),
+			);
+		}
 		block.hold(
 			new ColumnResizeChild(
 				element,
@@ -385,11 +409,17 @@ export default class ProcessTrackerPlugin extends Plugin {
 		const { cards, notes } = this.scanVault();
 		const tagged = selectTracks(cards, this.settings.trackTag, options.sort);
 		const filtered = applyTrackFilter(this.app, tagged, options.track, sourcePath, warnings);
-		const descendants = this.descendantsOf(filtered, tagged);
+		const tree = this.trackTree(tagged);
+
+		// A table of subtracks can show every track below its rows as a row of its own, and
+		// each of those counts the tracks below it in turn ([[nested-tracks]]).
+		const outlined = options.subtracks && options.view === "table";
+		const candidates = outlined ? withSubtracks(filtered, tagged, tree) : filtered;
+		const descendants = descendantsByTrack(tree, candidates);
 
 		// Notes are found wherever they lie; records only in the journals of these tracks
 		// and of the tracks below them, whose entries count in the cells of the rows.
-		const journals = new Set(filtered.map((track) => track.path));
+		const journals = new Set(candidates.map((track) => track.path));
 		for (const below of descendants.values()) {
 			for (const path of below) journals.add(path);
 		}
@@ -400,42 +430,55 @@ export default class ProcessTrackerPlugin extends Plugin {
 
 		const listDay =
 			options.view === "checklist" ? checklistDay(options.start, today).iso : null;
-		const tracks =
+		const due =
 			options.show === "due"
 				? applyDueFilter(
 						this.app,
-						filtered,
+						candidates,
 						this.names.recurrence,
 						closedDays(entries, descendants, listDay),
 						listDay ?? toIsoDate(today),
 						warnings,
 					)
-				: filtered;
-		return { tracks, descendants, entries, notDue: filtered.length - tracks.length };
+				: candidates;
+		if (!outlined) {
+			const notDue = filtered.length - due.length;
+			return { tracks: due, outline: null, descendants, entries, notDue };
+		}
+
+		// Which of them stand where is the business of the tree: a row under its parent, a
+		// subtrack out of sight leaving its own in sight to the track above it.
+		const inSight = new Set(due.map((track) => track.path));
+		const cardOf = new Map(tagged.map((track) => [track.path, track]));
+		const laid = outlineRows(
+			tree,
+			filtered.map((track) => track.path),
+			(path) => inSight.has(path),
+		).flatMap((row) => {
+			const card = cardOf.get(row.path);
+			return card === undefined ? [] : [{ row, card }];
+		});
+		return {
+			tracks: laid.map((place) => place.card),
+			outline: laid.map((place) => place.row),
+			descendants,
+			entries,
+			notDue: filtered.filter((track) => !inSight.has(track.path)).length,
+		};
 	}
 
 	/**
-	 * The tracks below each row that has any ([[nested-tracks]]): its children, their children
-	 * and so on, whether the block shows them as rows or not.
-	 *
-	 * The tree is built over every card with the plugin tag, in the order of the block's `sort`:
-	 * a track below a row need not pass the `track` filter of the block, and the popup lists
-	 * what stands below a track in the order the table lists its rows. Only the tagged cards
-	 * are asked for their parents — a handful of lookups in the metadata cache.
+	 * The tree of the tracks ([[nested-tracks]]), built over every card with the plugin tag in
+	 * the order of the block's `sort`: a track below a row need not pass the `track` filter of
+	 * the block, and the popup lists what stands below a track in the order the table lists its
+	 * rows. Only the tagged cards are asked for their parents — a handful of lookups in the
+	 * metadata cache.
 	 */
-	private descendantsOf(rows: TrackCard[], tagged: TrackCard[]): Map<string, string[]> {
+	private trackTree(tagged: TrackCard[]): TrackTree {
 		const names = this.names;
-		const tree = buildTrackTree(
+		return buildTrackTree(
 			tagged.map((card) => ({ path: card.path, parents: trackParents(this.app, card.path, names) })),
 		);
-
-		const descendants = new Map<string, string[]>();
-		if (tree.children.size === 0) return descendants;
-		for (const row of rows) {
-			const below = descendantsOf(tree, row.path);
-			if (below.length > 0) descendants.set(row.path, below);
-		}
-		return descendants;
 	}
 
 	/**
@@ -445,7 +488,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 	private rowsOf(source: string, sourcePath: string): string | null {
 		try {
 			const { options } = parseCodeBlock(source);
-			return rowKey(this.rowsFor(options, sourcePath, new Date(), []).tracks);
+			return rowKey(this.rowsFor(options, sourcePath, new Date(), []));
 		} catch {
 			return null;
 		}
@@ -638,9 +681,9 @@ export default class ProcessTrackerPlugin extends Plugin {
 			// The rows with tracks below them are asked for only where an entry stands to be
 			// placed: an event about a note that is no entry stops here.
 			const above = changed.length === 0 ? [] : rowsWithDescendants(table);
+			// A track under two parents stands in two rows, and both show the day.
 			for (const day of touchedDays(shown, changed, above)) {
-				const cell = cellOf(table, day);
-				if (cell !== null) this.paint(cell, day, ids, changed);
+				for (const cell of cellsAt(table, day)) this.paint(cell, day, ids, changed);
 			}
 		}
 	}
@@ -948,9 +991,40 @@ export default class ProcessTrackerPlugin extends Plugin {
 	}
 }
 
-/** The rows of a table as one string, to tell whether two drawings show the same tracks. */
-function rowKey(tracks: TrackCard[]): string {
-	return tracks.map((track) => track.path).join("\n");
+/**
+ * The rows of a table as one string, to tell whether two drawings show the same tracks — and,
+ * in a tree of subtracks, the same tracks under the same parents.
+ */
+function rowKey(rows: BlockRows): string {
+	const keys = rows.outline?.map((row) => row.key) ?? rows.tracks.map((track) => track.path);
+	// A key of the tree joins its paths with one line break; two never stand inside one.
+	return keys.join("\n\n");
+}
+
+/**
+ * The rows of a block together with every track below them, in the order of the block's `sort`
+ * — the tracks a table of subtracks can show as rows ([[nested-tracks]]).
+ */
+function withSubtracks(rows: TrackCard[], tagged: TrackCard[], tree: TrackTree): TrackCard[] {
+	const wanted = new Set(rows.map((track) => track.path));
+	for (const row of rows) {
+		for (const below of descendantsOf(tree, row.path)) wanted.add(below);
+	}
+	return tagged.filter((track) => wanted.has(track.path));
+}
+
+/**
+ * The tracks below each of these that has any ([[nested-tracks]]): its children, their children
+ * and so on, whether the block shows them as rows or not. Their entries count in its cells.
+ */
+function descendantsByTrack(tree: TrackTree, tracks: TrackCard[]): Map<string, string[]> {
+	const descendants = new Map<string, string[]>();
+	if (tree.children.size === 0) return descendants;
+	for (const track of tracks) {
+		const below = descendantsOf(tree, track.path);
+		if (below.length > 0) descendants.set(track.path, below);
+	}
+	return descendants;
 }
 
 function message(error: unknown): string {

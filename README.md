@@ -69,6 +69,7 @@ width: 180
 | `width`       | a whole number of pixels, from `40`                          | `12em`      | Width of the column of track names. |
 | `show`        | `all`, `due`                                                 | `all`       | Every track, or only the regular tracks that are due. |
 | `view`        | `table`, `checklist`                                         | `table`     | A table of days, or a checklist of one day — see "A checklist for the day". |
+| `subtracks`   | `true`, `false`                                              | `false`     | Folds the rows into a tree: a track stands under its parent, behind a triangle — see "Tracks inside tracks". |
 
 >[!tip] 
 > - the `track` option needs the [Dataview](https://github.com/blacksmithgu/obsidian-dataview) community plugin, and takes what a Dataview query takes: `FROM #health or #sport`, `FROM "Health"`, `WHERE priority > 2`, or a source and a condition together;
@@ -185,6 +186,22 @@ The tracks below a row do not have to be rows of the same table: a table with on
 
 A track note that also has `done` is a long task: a track with a row and a journal of its own and, at the same time, an entry of its parent — open from the day it was `created`, checked on the day it was `closed`.
 
+To see the tracks below a row as rows of their own, add `subtracks: true` to the block:
+
+````markdown
+```process-tracker
+track: FROM "Home"
+subtracks: true
+```
+````
+
+- A track with tracks under it gets a triangle before its name. Click it to unfold the rows of its subtracks right under it; click again to fold them, and everything under them, away. A subtrack with tracks of its own has a triangle too.
+- A subtrack row is a row like any other: its cells, clicks, previews, colour and `stroke` work as usual, and the row of its parent still counts it.
+- A track the filter picked stands under its parent and only there; it stays at the top only when its parent is not in the table. The subtracks of a row unfold whether the filter picked them or not.
+- With `show: due`, a subtrack that is not due is left out, and the subtracks under it that are due take its place.
+- The names stand on the left, whatever `align` and the settings say: that is where the steps of the tree show.
+- What you unfold stays unfolded when the note is opened again, on this device. Nothing is written into the note.
+
 > [!note]
 > The tree under the entry of the track itself is added to the preview of the core **Page preview** plugin, so it needs that plugin on. A day with no entry of its own shows the tree in a popup of Process Tracker.
 
@@ -247,7 +264,7 @@ show: due
 - The list looks like any task list of your vault: your theme dresses it, and a checked track looks like a task that is done.
 - With `show: due` it lists the regular tracks that are due on that day. The period is counted to the day of the list, from what had been checked by then: a list for 5 November shows what was due on 5 November.
 - `title` puts a line above the list. Without it, a list with `start` shows its date, and a list of today shows no line.
-- `track`, `sort`, `show`, `entries` and `track_color` work as in a table. `days`, `dates`, `stroke`, `align`, `width` and `daily_note_dir` have nothing to change in a list and are ignored.
+- `track`, `sort`, `show`, `entries` and `track_color` work as in a table. `days`, `dates`, `stroke`, `align`, `width`, `daily_note_dir` and `subtracks` have nothing to change in a list and are ignored.
 
 > [!tip]
 > Want a click to check the box right away? **Click in a checklist** in the settings swaps the two gestures for checklists only: a plain click checks and unchecks, `Cmd`/`Ctrl` + click opens the entry.

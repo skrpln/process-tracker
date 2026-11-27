@@ -35,6 +35,9 @@ export const DEFAULT_SHOW: ShowMode = "all";
 /** A block is a table until it asks to be drawn another way. */
 export const DEFAULT_VIEW: ViewMode = "table";
 
+/** The rows stand in a list until the block asks for them to fold into a tree. */
+export const DEFAULT_SUBTRACKS = false;
+
 const ALIGNMENTS: readonly NamesAlign[] = ["left", "center", "right"];
 
 const KNOWN_KEYS = [
@@ -52,14 +55,23 @@ const KNOWN_KEYS = [
 	"width",
 	"show",
 	"view",
+	"subtracks",
 ];
 
 /**
- * The parameters only a table has a use for: its columns, its thread, its first column and the
- * daily notes behind its day captions. A checklist passes them over without a word
- * ([[checklist-view]]).
+ * The parameters only a table has a use for: its columns, its thread, its first column, the
+ * daily notes behind its day captions and the rows of subtracks. A checklist passes them over
+ * without a word ([[checklist-view]]).
  */
-const TABLE_ONLY_KEYS = ["days", "dates", "stroke", "align", "width", "daily_note_dir"];
+const TABLE_ONLY_KEYS = [
+	"days",
+	"dates",
+	"stroke",
+	"align",
+	"width",
+	"daily_note_dir",
+	"subtracks",
+];
 
 /** Parses `key: value` lines of a code block into tracker options. */
 export function parseCodeBlock(source: string): ParseResult {
@@ -79,6 +91,7 @@ export function parseCodeBlock(source: string): ParseResult {
 		width: null,
 		show: DEFAULT_SHOW,
 		view: DEFAULT_VIEW,
+		subtracks: DEFAULT_SUBTRACKS,
 	};
 	const seen = new Set<string>();
 	/** Which of the warnings are about a parameter only a table reads, by their place. */
@@ -138,6 +151,7 @@ function applyParameter(
 	if (key === "width") options.width = parseWidth(value, warnings);
 	if (key === "show") options.show = parseShow(value, warnings);
 	if (key === "view") options.view = parseView(value, warnings);
+	if (key === "subtracks") options.subtracks = parseSubtracks(value, warnings);
 }
 
 /**
@@ -165,6 +179,19 @@ export function parseStroke(value: string, warnings: string[] = []): boolean {
 
 	warnings.push(`Unknown value "stroke: ${value}", "${DEFAULT_STROKE}" is used.`);
 	return DEFAULT_STROKE;
+}
+
+/**
+ * `subtracks: true | false` — whether the rows fold into a tree: a subtrack under its parent, a
+ * triangle before a track that has any ([[expectation]] §12). Two words, as with `stroke`:
+ * anything else is said out loud.
+ */
+export function parseSubtracks(value: string, warnings: string[] = []): boolean {
+	const flag = value.toLowerCase();
+	if (flag === "true" || flag === "false") return flag === "true";
+
+	warnings.push(`Unknown value "subtracks: ${value}", "${DEFAULT_SUBTRACKS}" is used.`);
+	return DEFAULT_SUBTRACKS;
 }
 
 /**

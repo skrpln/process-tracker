@@ -8,6 +8,7 @@ import {
 	BOX_FILL_PROPERTY,
 	BOX_SHIFT_PROPERTY,
 	FILLED_CLASS,
+	FOLDED_ROW_CLASS,
 	MARK_ATTRIBUTE,
 	MARK_CLASS,
 	TRACK_COLOR_ATTRIBUTE,
@@ -35,6 +36,12 @@ export interface LiveTables {
 
 /** What a background computes to when the colour on it resolved to nothing. */
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
+
+/**
+ * The rows of a table that are laid out: a row folded under its parent is hidden, has no
+ * height to give and no place to compare ([[nested-tracks]]).
+ */
+const BODY_ROWS = `tbody tr:not(.${FOLDED_ROW_CLASS})`;
 
 /**
  * Runs what the table cannot do in CSS alone: keeps the rows of its two halves of one
@@ -245,7 +252,7 @@ export class TrackerRenderChild extends MarkdownRenderChild {
 		const names = this.frame.querySelector<HTMLElement>(".process-tracker__names");
 		if (dates === null || names === null) return;
 
-		const rowHeight = this.matchHeights("tbody tr", "--pt-row-height");
+		const rowHeight = this.matchHeights(BODY_ROWS, "--pt-row-height");
 		this.matchHeights("thead tr", "--pt-head-height");
 		// No layout yet: the block is rendered off screen, or the note is still opening.
 		if (rowHeight <= 0) return;
@@ -364,10 +371,13 @@ export class TrackerRenderChild extends MarkdownRenderChild {
 		dates.style.setProperty(BOX_SHIFT_PROPERTY, `${Math.round(shift * 100) / 100}px`);
 	}
 
-	/** The checkbox of the first cell that shows one; `null` when every day shows a mark. */
+	/**
+	 * The checkbox of the first cell that shows one; `null` when every day shows a mark. A row
+	 * folded away shows nothing ([[nested-tracks]]).
+	 */
 	private visibleBox(root: HTMLElement): HTMLElement | null {
 		return root.querySelector<HTMLElement>(
-			`tbody .process-tracker__cell:not([${MARK_ATTRIBUTE}]) input[type="checkbox"]`,
+			`${BODY_ROWS} .process-tracker__cell:not([${MARK_ATTRIBUTE}]) input[type="checkbox"]`,
 		);
 	}
 
@@ -409,10 +419,16 @@ export class TrackerRenderChild extends MarkdownRenderChild {
 
 	/**
 	 * Do the last rows of the two tables end on one line? Both rectangles are on screen in
-	 * the same transform, so they are compared as they are, with half a pixel of slack.
+	 * the same transform, so they are compared as they are, with half a pixel of slack. The last
+	 * row laid out is asked, not the last row: that one may be folded away.
 	 */
 	private inStep(): boolean {
-		const rows = Array.from(this.frame.querySelectorAll<HTMLElement>("tbody tr:last-child"));
+		const rows: HTMLElement[] = [];
+		for (const body of Array.from(this.frame.querySelectorAll<HTMLElement>("tbody"))) {
+			const laid = body.querySelectorAll<HTMLElement>(`:scope > tr:not(.${FOLDED_ROW_CLASS})`);
+			const last = laid.item(laid.length - 1);
+			if (last !== null) rows.push(last);
+		}
 		if (rows.length < 2) return true;
 		const bottoms = rows.map((row) => row.getBoundingClientRect().bottom);
 		return Math.max(...bottoms) - Math.min(...bottoms) < 0.5 * this.zoom;

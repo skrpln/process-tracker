@@ -78,6 +78,11 @@ export interface TrackerOptions {
 	show: ShowMode;
 	/** How the block is drawn: a table, or a checklist of one day. */
 	view: ViewMode;
+	/**
+	 * Whether the rows of a table fold into a tree: a subtrack under its parent, unfolded by a
+	 * triangle before the parent's name ([[expectation]] §12). A checklist ignores it.
+	 */
+	subtracks: boolean;
 }
 
 /** Alignment of the first column: the track names and the corner title. */

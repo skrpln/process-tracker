@@ -1,7 +1,7 @@
 // Process Tracker — DOM rendering of the tracker table.
 // Knows nothing about the vault: everything it needs comes as data.
 
-import { setTooltip } from "obsidian";
+import { setIcon, setTooltip } from "obsidian";
 import { fillTitle, titleParts } from "../codeblock/title.ts";
 import { formatDay, formatMonthYear, splitMonthYear } from "../dates/grid.ts";
 import { nestedEntries } from "../entry/nested.ts";
@@ -24,6 +24,8 @@ import type {
 	TrackCard,
 } from "../model/types.ts";
 import { resolveTrackColor } from "../tracks/color.ts";
+import { visibleRows } from "../tracks/outline.ts";
+import type { OutlineRow } from "../tracks/outline.ts";
 import { streakEdges, strokeMarks } from "./stroke.ts";
 import type { StrokeEdges, StrokeMark } from "./stroke.ts";
 
@@ -137,6 +139,36 @@ const ID_SEPARATOR = "\n";
 const NO_TRACKS: readonly string[] = Object.freeze([]);
 
 /**
+ * Class of a frame whose rows fold into a tree of subtracks ([[nested-tracks]]). The stylesheet
+ * indents the names by it.
+ */
+export const OUTLINE_CLASS = "process-tracker--subtracks";
+
+/** Class of the slot before a track name in such a frame: a triangle, or room for one. */
+export const FOLD_CLASS = "process-tracker__fold";
+
+/**
+ * Class Obsidian gives the triangle of a folding item in its own trees; with it the theme draws
+ * ours the way it draws its own, and `is-collapsed` turns it to point at the name.
+ */
+const COLLAPSE_ICON_CLASS = "collapse-icon";
+
+/** Class of the triangle of a folded row; Obsidian's own word for it. */
+const COLLAPSED_CLASS = "is-collapsed";
+
+/** Class of a row hidden because a row above it is folded — in both halves of the table. */
+export const FOLDED_ROW_CLASS = "process-tracker--folded";
+
+/** Attribute a row of names carries its key in: the tracks from the top level down to it. */
+const OUTLINE_ATTRIBUTE = "data-outline";
+
+/** Attribute a row of names carries its level in: 0 at the top. */
+const DEPTH_ATTRIBUTE = "data-depth";
+
+/** Custom property the level of a row is written into, for the stylesheet to indent it by. */
+const DEPTH_PROPERTY = "--pt-depth";
+
+/**
  * Class of the row of a track: a row of the date cells, or an item of a checklist
  * ([[checklist-view]]). It names its track in `data-track`, and its cells are its children.
  */
@@ -161,6 +193,13 @@ export interface TrackerView {
 	 * the table. Their entries count in the cells of the row ([[nested-tracks]]).
 	 */
 	descendants: ReadonlyMap<string, readonly string[]>;
+	/**
+	 * Where each row stands in the tree of subtracks, row for row with `tracks`; `null` — the
+	 * rows are a plain list, as a block without `subtracks` has them ([[nested-tracks]]).
+	 */
+	outline: readonly OutlineRow[] | null;
+	/** The keys of the rows unfolded when the block is drawn. */
+	unfolded: ReadonlySet<string>;
 	/** Colour of this table, for the tracks whose card names none. `null` — the theme decides. */
 	trackColor: string | null;
 	/** Whether a streak of closed days is threaded together ([[expectation]] §9). */
@@ -240,12 +279,13 @@ export function renderTracker(container: HTMLElement, view: TrackerView): Tracke
 	const frame = root.createDiv({ cls: "process-tracker__frame" });
 	frame.style.setProperty("--pt-names-align", view.align);
 	setNamesWidth(frame, view.width);
+	if (view.outline !== null) frame.addClass(OUTLINE_CLASS);
 
 	const names = frame.createEl("table", {
 		cls: "process-tracker__table process-tracker__names",
 	});
 	const captionCell = renderNamesHead(names, view.columns[0], view.title);
-	renderNamesBody(names, view.tracks);
+	renderNamesBody(names, view.tracks, view.outline);
 
 	// The line stands between the tables as an element of its own, so it is always exactly
 	// where they meet, however wide the first one is ([[rendering]]).
@@ -259,6 +299,7 @@ export function renderTracker(container: HTMLElement, view: TrackerView): Tracke
 	renderColumnWidths(dates, view.columns.length);
 	renderDatesHead(dates, view.columns, view.dailyNotes, view.dailyNotesCreatable);
 	renderDatesBody(dates, view);
+	if (view.outline !== null) foldRows(frame, view.unfolded);
 
 	return { frame, resizer, scroll, captionCell, probe };
 }
@@ -333,9 +374,15 @@ function renderNamesHead(
 	return cell;
 }
 
-function renderNamesBody(table: HTMLTableElement, tracks: TrackCard[]): void {
+function renderNamesBody(
+	table: HTMLTableElement,
+	tracks: TrackCard[],
+	outline: readonly OutlineRow[] | null,
+): void {
 	const body = table.createEl("tbody");
-	for (const track of tracks) renderTrackCell(body.createEl("tr"), track);
+	tracks.forEach((track, index) => {
+		renderTrackCell(body.createEl("tr"), track, outline?.[index] ?? null);
+	});
 }
 
 /**
@@ -558,13 +605,36 @@ export function unpaintRow(row: HTMLElement): void {
  * the right cursor and will provide the hover preview in Phase 5. Adding our own
  * click listener on top of it opened the note twice.
  */
-function renderTrackCell(row: HTMLTableRowElement, track: TrackCard): void {
+function renderTrackCell(
+	row: HTMLTableRowElement,
+	track: TrackCard,
+	place: OutlineRow | null,
+): void {
 	const cell = row.createEl("th", { cls: "process-tracker__track" });
+	if (place !== null) renderFold(row, cell, place);
 	cell.createEl("a", {
 		cls: "internal-link",
 		text: track.name,
 		attr: { href: track.path, "data-href": track.path },
 	});
+}
+
+/**
+ * Says where a row of a table of subtracks stands in the tree, and puts the slot before its
+ * name: the triangle of a row with rows under it, an empty slot of the same width for any
+ * other, so the names of one level start on one line. The name is indented by the level of the
+ * row. The triangle is the one Obsidian folds its own trees with; `foldRows` turns it
+ * ([[nested-tracks]]).
+ */
+function renderFold(row: HTMLTableRowElement, cell: HTMLElement, place: OutlineRow): void {
+	row.setAttr(OUTLINE_ATTRIBUTE, place.key);
+	row.setAttr(DEPTH_ATTRIBUTE, place.depth);
+	cell.style.setProperty(DEPTH_PROPERTY, String(place.depth));
+
+	const fold = cell.createSpan({ cls: FOLD_CLASS });
+	if (!place.folds) return;
+	fold.addClass(COLLAPSE_ICON_CLASS, COLLAPSED_CLASS);
+	setIcon(fold, "right-triangle");
 }
 
 /**
@@ -836,10 +906,48 @@ export function cellsOfRow(row: HTMLElement): HTMLElement[] {
 	return cellsOf(row, "");
 }
 
-/** The cell of one day, or `null`: the day may lie outside the columns, the track outside the rows. */
-export function cellOf(root: HTMLElement, day: CellRef): HTMLElement | null {
-	const selector = `[data-track=${quote(day.trackPath)}][data-date=${quote(day.date)}]`;
-	return cellsOf(root, selector)[0] ?? null;
+/**
+ * The cells of one day: none when the day lies outside the columns or the track outside the
+ * rows, two when the track stands in two rows — under each of its parents ([[nested-tracks]]).
+ */
+export function cellsAt(root: HTMLElement, day: CellRef): HTMLElement[] {
+	return cellsOf(root, `[data-track=${quote(day.trackPath)}][data-date=${quote(day.date)}]`);
+}
+
+/** The key of the row a triangle stands in; `null` for a click anywhere else. */
+export function foldKeyOf(target: EventTarget | null): string | null {
+	const element = target as HTMLElement | null;
+	if (element === null || typeof element.closest !== "function") return null;
+	const fold = element.closest(`.${FOLD_CLASS}.${COLLAPSE_ICON_CLASS}`);
+	return fold?.closest("tr")?.getAttribute(OUTLINE_ATTRIBUTE) ?? null;
+}
+
+/**
+ * Shows the rows of a table of subtracks that are in sight and hides the rest: a row is in
+ * sight when every row above it is unfolded ([[nested-tracks]]). The rows of names say where
+ * they stand; the rows of dates follow them one for one, so both halves fold alike. Each
+ * triangle turns with its row: pointing at the name while folded, down while unfolded.
+ *
+ * Nothing is drawn again: every row is there from the render, and folding only hides it.
+ */
+export function foldRows(frame: HTMLElement, unfolded: ReadonlySet<string>): void {
+	const names = Array.from(
+		frame.querySelectorAll<HTMLElement>(".process-tracker__names tbody tr"),
+	);
+	const dates = Array.from(
+		frame.querySelectorAll<HTMLElement>(".process-tracker__dates tbody tr"),
+	);
+	const rows = names.map((row) => ({
+		key: row.getAttribute(OUTLINE_ATTRIBUTE) ?? "",
+		depth: Number(row.getAttribute(DEPTH_ATTRIBUTE) ?? 0),
+	}));
+
+	visibleRows(rows, unfolded).forEach((visible, index) => {
+		names[index].toggleClass(FOLDED_ROW_CLASS, !visible);
+		dates[index]?.toggleClass(FOLDED_ROW_CLASS, !visible);
+		const fold = names[index].querySelector(`.${COLLAPSE_ICON_CLASS}`);
+		fold?.toggleClass(COLLAPSED_CLASS, !unfolded.has(rows[index].key));
+	});
 }
 
 function cellsOf(root: HTMLElement, attributes: string): HTMLElement[] {

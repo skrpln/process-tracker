@@ -296,6 +296,40 @@ body.theme-light .process-tracker {
 }
 
 /*
+ * A table of subtracks ([[nested-tracks]]). A name stands in from the name above it by the
+ * slot every name is led by, so the triangle of a subtrack stands under the name of its parent,
+ * as in a folded list. The slot is there for a row without a triangle too, empty: the names of
+ * one level start on one line.
+ *
+ * The triangle is Obsidian's own — `collapse-icon` with the `right-triangle` icon, turned by
+ * `is-collapsed` — so its size, colour and turn are the theme's. Only its place is set here.
+ */
+.process-tracker__frame.process-tracker--subtracks {
+	--pt-fold-width: 1.25em;
+}
+
+.process-tracker__frame.process-tracker--subtracks .process-tracker__table tbody th.process-tracker__track {
+	padding-inline-start: calc(var(--size-2-2) + var(--pt-depth, 0) * var(--pt-fold-width));
+}
+
+.process-tracker .process-tracker__table .process-tracker__fold {
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	width: var(--pt-fold-width);
+	vertical-align: middle;
+}
+
+.process-tracker .process-tracker__table .process-tracker__fold.collapse-icon {
+	cursor: var(--cursor);
+}
+
+/* A row under a folded one, in both halves of the table. */
+.process-tracker .process-tracker__table tr.process-tracker--folded {
+	display: none;
+}
+
+/*
  * A link in the table keeps the colour a theme gives links, but not their typography:
  * themes reset the family, size or weight of `.internal-link`, and the track names
  * came out in another face, larger than the captions above them.
