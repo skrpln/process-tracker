@@ -133,7 +133,7 @@ A click on an empty cell makes a note with `created` set to the day of the cell,
 
 `mark` lets a day say how it went: a checked day shows the first sign of the value — a digit, a letter or an emoji — in place of its checkmark. `mark: 4` shows `4`, `mark: 🔥` shows 🔥; one sign fits in a cell, so `mark: 10` shows `1`. An outlined box keeps its box, and so does a day with several entries.
 
-To read a run of digits at a glance, add `heatmap: true` to the block. A checked day is then filled with colour instead of checked — the colour of its track, or for a track without one, the colour of links in your theme: `mark: 9` is the colour itself, lower digits are paler, down to `mark: 0`, the palest that still stands apart from an empty box. The digit itself is not written. A checked day with no digit, or with several entries, is filled to the full. A mark that is not a digit, such as 🔥, shows as usual, and so do empty and outlined boxes. `stroke` does nothing in a heatmap: a run of days shows by its colour.
+To read a run of digits at a glance, add `heatmap: true` to the block. A checked day is then filled with colour instead of checked — the colour of its track, or for a track without one, the colour of links in your theme: `mark: 9` is the colour itself, lower digits are more transparent, down to `mark: 0`, the faintest that still stands apart from an empty box. The digit itself is not written. A checked day with no digit, or with several entries, is filled to the full. A mark that is not a digit, such as 🔥, shows as usual, and so do empty and outlined boxes. `stroke` does nothing in a heatmap: a run of days shows by its colour.
 
 ### Entries as journal records
 

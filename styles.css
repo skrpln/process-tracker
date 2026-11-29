@@ -457,15 +457,16 @@ body.theme-light .process-tracker {
 /*
  * A heatmap ([[expectation]] §9). A closed day is a patch of the colour of its track — the
  * `track_color` of the card or the block on a coloured row, and otherwise the colour the theme
- * gives its links — mixed with white as deep as its digit says: 9 is the colour itself, every
- * lower digit paler, 0 the palest, still apart from an empty box.
+ * gives its links — as opaque as its digit says: 9 is the colour itself, every lower digit more
+ * transparent, 0 the faintest, still apart from an empty box. Whatever stands behind the cell
+ * shows through: the page, a row the theme highlights under the pointer.
  *
- * Two decisions of the operator after a look at the first version (2026-11-28). The colour of
+ * Decisions of the operator after a look at the first versions (2026-11-28). The colour of
  * links, not of checkmarks: a theme may darken its checkbox against the page — Minimal does, by
- * 5 % of lightness in the dark. And white, not the background of the note: between a dark page
- * and a dark green there was room for steps of about 2 in Oklab ΔE, at the edge of what the eye
- * tells apart, and 6 to 9 looked alike; towards white the steps are about 5. In a light theme
- * the page is white, and the two are the same.
+ * 5 % of lightness in the dark. And transparency, after mixing with the page and with white were
+ * both tried: in a dark theme a transparent patch over a dark page looks as a mix with the page
+ * does, and neighbouring digits differ by about 2.4 in Oklab ΔE instead of about 5 towards
+ * white — the operator found it better looking all the same.
  *
  * The patch is the sign of a mark with no glyph, so it stands where the box stands and is as
  * big. Its corners are those of the box, so an empty day, a draft and a filled day are one
@@ -486,7 +487,7 @@ body.theme-light .process-tracker {
 	background-color: color-mix(
 		in srgb,
 		var(--pt-heat-color) var(--pt-heat-share, 100%),
-		#fff
+		transparent
 	);
 }
 
