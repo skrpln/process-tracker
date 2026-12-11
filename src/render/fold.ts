@@ -38,22 +38,25 @@ export class FoldMemory {
 	 * on the way, so the entry does not grow with every note that ever held a table.
 	 */
 	remember(notePath: string, unfolded: ReadonlySet<string>): void {
-		if (!requireApiVersion("1.8.7")) return;
-
-		const all = this.read();
-		if (unfolded.size === 0) delete all[notePath];
-		else all[notePath] = Array.from(unfolded);
-		for (const path of Object.keys(all)) {
-			if (this.app.vault.getAbstractFileByPath(path) === null) delete all[path];
+		// The call stands inside the version check, not after an early return: the linter of
+		// the community directory accepts a newer API only in this form ([[build-and-tests]]).
+		if (requireApiVersion("1.8.7")) {
+			const all = this.read();
+			if (unfolded.size === 0) delete all[notePath];
+			else all[notePath] = Array.from(unfolded);
+			for (const path of Object.keys(all)) {
+				if (this.app.vault.getAbstractFileByPath(path) === null) delete all[path];
+			}
+			this.app.saveLocalStorage(STORAGE_KEY, Object.keys(all).length === 0 ? null : all);
 		}
-		this.app.saveLocalStorage(STORAGE_KEY, Object.keys(all).length === 0 ? null : all);
 	}
 
 	/** The storage as it was left; anything unreadable counts as nothing unfolded. */
 	private read(): Unfolded {
-		if (!requireApiVersion("1.8.7")) return {};
-
-		const kept: unknown = this.app.loadLocalStorage(STORAGE_KEY);
+		// Inside the version check for the same reason as in `remember`.
+		const kept: unknown = requireApiVersion("1.8.7")
+			? this.app.loadLocalStorage(STORAGE_KEY)
+			: null;
 		if (kept === null || typeof kept !== "object" || Array.isArray(kept)) return {};
 
 		const unfolded: Unfolded = {};
