@@ -62,3 +62,17 @@ describe("clickAction", () => {
 		assert.deepEqual(cellAction("draft", 1, clickAction("status", true)), { kind: "open" });
 	});
 });
+
+describe("the click with Option", () => {
+	it("deletes the one entry of a day, whatever the settings and the modifier", () => {
+		assert.equal(clickAction("open", false, true), "delete");
+		assert.equal(clickAction("status", true, true), "delete");
+		assert.deepEqual(cellAction("draft", 1, "delete"), { kind: "delete" });
+		assert.deepEqual(cellAction("done", 1, "delete"), { kind: "delete" });
+	});
+
+	it("leaves an empty day and a day of several alone", () => {
+		assert.deepEqual(cellAction("empty", 0, "delete"), { kind: "nothing" });
+		assert.deepEqual(cellAction("done", 2, "delete"), { kind: "nothing" });
+	});
+});

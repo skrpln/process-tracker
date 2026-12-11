@@ -322,6 +322,28 @@ export function setRecordDone(text: string, date: string, nth: number, done: boo
 	return lines.join("\n") + newline;
 }
 
+/**
+ * Takes one record out of the text of a journal: its heading and everything down to the next
+ * record or section ([[entry#Удаление|entry]]). The rest of the journal stays as it is, and one
+ * blank line still parts the record above from what comes after.
+ */
+export function removeRecord(text: string, date: string, nth: number): string {
+	const { lines, newline } = splitLines(text);
+	const record = readRecords(scanOutline(lines.join("\n"))).find(
+		(item) => item.date === date && item.nth === nth,
+	);
+	if (record === undefined) throw new Error(`the record ${date} is no longer in the journal`);
+
+	lines.splice(record.line, record.end - record.line);
+	if (record.line === lines.length) {
+		// The record closed the journal: the blank lines that parted it from the text above go.
+		while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+	} else if (record.line > 0 && lines[record.line - 1].trim() === "" && lines[record.line].trim() === "") {
+		lines.splice(record.line, 1);
+	}
+	return lines.join("\n") + newline;
+}
+
 function boxLine(done: boolean): string {
 	return `- [${done ? "x" : " "}] done`;
 }

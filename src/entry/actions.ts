@@ -8,14 +8,23 @@ export type CellAction =
 	| { kind: "open" }
 	| { kind: "toggle"; done: boolean }
 	| { kind: "toggleDay"; done: boolean }
+	| { kind: "delete" }
 	| { kind: "nothing" };
+
+/**
+ * What a click asks for: one of the two actions the settings hand out, or `delete` — the click
+ * with Option, the key Windows and Linux call Alt ([[entry#Удаление|entry]]).
+ */
+export type CellGesture = ClickAction | "delete";
 
 /**
  * Which of the two actions a click asks for ([[entry#Жесты|entry]]). The settings give one of
  * them to the plain click — apart for a table and for a checklist — and the click with the
- * modifier has the other: two actions, two gestures, nothing left over.
+ * modifier has the other: two actions, two gestures. Option — Alt on Windows and Linux — asks
+ * for `delete`, whatever the settings say and whatever else is held.
  */
-export function clickAction(plain: ClickAction, mod: boolean): ClickAction {
+export function clickAction(plain: ClickAction, mod: boolean, alt = false): CellGesture {
+	if (alt) return "delete";
 	if (!mod) return plain;
 	return plain === "open" ? "status" : "open";
 }
@@ -33,8 +42,13 @@ export function clickAction(plain: ClickAction, mod: boolean): ClickAction {
  * ([[entry]]). `status` works there as it does everywhere — it just reaches the whole day at
  * once, and the day follows its own mark: one open entry makes it a draft, so `status` closes
  * them all.
+ *
+ * `delete` takes away the one entry of the day; whether it asks first is the business of the
+ * write. A day of several is left alone, as `open` leaves it: which note to delete is not the
+ * plugin's to decide. An empty day has nothing to delete.
  */
-export function cellAction(state: CellState, count: number, action: ClickAction): CellAction {
+export function cellAction(state: CellState, count: number, action: CellGesture): CellAction {
+	if (action === "delete") return count === 1 ? { kind: "delete" } : { kind: "nothing" };
 	const status = action === "status";
 	if (count === 0) return { kind: "create", done: status };
 	if (!status) return count === 1 ? { kind: "open" } : { kind: "nothing" };

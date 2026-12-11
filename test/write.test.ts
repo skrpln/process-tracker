@@ -7,6 +7,7 @@ import { DEFAULT_PROPERTY_NAMES } from "../src/constants.ts";
 import {
 	createEntry as createWith,
 	createRecord as createRecordWith,
+	deleteEntry as deleteWith,
 	setEntryDone as setDoneWith,
 } from "../src/entry/write.ts";
 import type { PropertyNames } from "../src/model/types.ts";
@@ -39,6 +40,8 @@ interface Note {
 interface Vault {
 	app: App;
 	created: { path: string; text: string }[];
+	/** The notes sent where Obsidian sends deleted files. */
+	trashed: string[];
 	folders: string[];
 	notes: Map<string, Note>;
 }
@@ -48,6 +51,7 @@ function vaultWith(notes: Note[], folders: string[] = [], newFileFolder = "/"): 
 	const byPath = new Map(notes.map((note) => [note.path, note]));
 	const created: { path: string; text: string }[] = [];
 	const made: string[] = [];
+	const trashed: string[] = [];
 
 	const fileOf = (path: string): TFile | null => {
 		const note = byPath.get(path);
@@ -67,6 +71,7 @@ function vaultWith(notes: Note[], folders: string[] = [], newFileFolder = "/"): 
 				made.push(path);
 			},
 			cachedRead: async (file: TFile) => byPath.get(file.path)?.content ?? "",
+			read: async (file: TFile) => byPath.get(file.path)?.content ?? "",
 			create: async (path: string, text: string) => {
 				created.push({ path, text });
 				byPath.set(path, { path, content: text });
@@ -90,6 +95,10 @@ function vaultWith(notes: Note[], folders: string[] = [], newFileFolder = "/"): 
 		fileManager: {
 			generateMarkdownLink: (file: TFile) => `[[${file.basename}]]`,
 			getNewFileParent: () => ({ path: newFileFolder }),
+			trashFile: async (file: TFile) => {
+				byPath.delete(file.path);
+				trashed.push(file.path);
+			},
 			processFrontMatter: async (file: TFile, fn: (frontmatter: Record<string, unknown>) => void) => {
 				const note = byPath.get(file.path);
 				if (note === undefined) throw new Error("no such note");
@@ -99,7 +108,7 @@ function vaultWith(notes: Note[], folders: string[] = [], newFileFolder = "/"): 
 		},
 	} as unknown as App;
 
-	return { app, created, folders: made, notes: byPath };
+	return { app, created, trashed, folders: made, notes: byPath };
 }
 
 const card: Note = { path: "cleaning.md", frontmatter: { tags: "process_tracker" } };
@@ -389,5 +398,96 @@ describe("setEntryDone of a record", () => {
 			() => setEntryDone(vault.app, "log.md#2026-09-28#0", true),
 			/no longer in the journal/,
 		);
+	});
+});
+
+describe("deleteEntry", () => {
+	/** Properties of one level, enough for the notes of these tests. */
+	const parseYaml = (yaml: string): Record<string, unknown> => {
+		const result: Record<string, unknown> = {};
+		for (const line of yaml.split("\n")) {
+			const at = line.indexOf(":");
+			if (at === -1) throw new Error(`not YAML: ${line}`);
+			const value = line.slice(at + 1).trim();
+			result[line.slice(0, at).trim()] =
+				value === "" ? null : value === "true" ? true : value === "false" ? false : value;
+		}
+		return result;
+	};
+
+	/** Deletes, and records each question asked with the answer given. */
+	async function remove(vault: Vault, id: string, answer: boolean) {
+		const asked: string[] = [];
+		const ask = async (what: string) => {
+			asked.push(what);
+			return answer;
+		};
+		// The plugin hands in a trash of Obsidian's; the stub vault keeps what reached it.
+		const trash = (file: TFile) => vault.app.fileManager.trashFile(file);
+		const gone = await deleteWith(vault.app, id, "cleaning.md", ask, trash, parseYaml, names);
+		return { gone, asked };
+	}
+
+	const templated: Note = {
+		path: "cleaning.md",
+		frontmatter: { template: "[[entry]]" },
+		frontmatterLinks: [{ key: "template", link: "entry" }],
+	};
+	const template: Note = {
+		path: "entry.md",
+		content: '---\ntrack:\ndone: false\nmood:\n---\n<%* await tp.file.move("x") %>\nNotes:\n',
+	};
+
+	it("trashes in silence a note that holds what the template gave it", async () => {
+		const note = {
+			path: "cleaning 2026-11-10.md",
+			content: '---\ntrack: "[[cleaning]]"\ncreated: 2026-11-10\ndone: true\nclosed: 2026-11-10 14:30\nmood:\n---\nNotes:\n',
+		};
+		const vault = vaultWith([templated, template, note]);
+		assert.deepEqual(await remove(vault, note.path, false), { gone: true, asked: [] });
+		assert.deepEqual(vault.trashed, [note.path]);
+	});
+
+	it("asks before it trashes a note with text of its own, and keeps it on a no", async () => {
+		const note = {
+			path: "cleaning 2026-11-10.md",
+			content: "---\ndone: true\nmood: ясно\n---\nNotes:\n",
+		};
+		const vault = vaultWith([templated, template, note]);
+		assert.deepEqual(await remove(vault, note.path, false), {
+			gone: false,
+			asked: ['"cleaning 2026-11-10"'],
+		});
+		assert.deepEqual(vault.trashed, []);
+		assert.equal((await remove(vault, note.path, true)).gone, true);
+		assert.deepEqual(vault.trashed, [note.path]);
+	});
+
+	it("asks about a note whose template is named but gone", async () => {
+		const note = { path: "cleaning 2026-11-10.md", content: "---\ndone: true\n---\n" };
+		const vault = vaultWith([templated, note]);
+		assert.equal((await remove(vault, note.path, false)).asked.length, 1);
+	});
+
+	it("cuts an untouched record out of its journal in silence", async () => {
+		const journal = {
+			path: "cleaning.md",
+			content: "# Journal\n\n## 2026-11-10\n- [x] done\n\n---\n\n## 2026-11-09\n- [x] done\nwindows\n",
+		};
+		const vault = vaultWith([journal]);
+		const id = "cleaning.md#2026-11-10#0";
+		assert.deepEqual(await remove(vault, id, false), { gone: true, asked: [] });
+		assert.equal(
+			vault.notes.get("cleaning.md")?.content,
+			"# Journal\n\n## 2026-11-09\n- [x] done\nwindows\n",
+		);
+	});
+
+	it("asks before it cuts out a record with text of its own", async () => {
+		const journal = { path: "cleaning.md", content: "# Journal\n## 2026-11-09\n- [x] done\nwindows\n" };
+		const vault = vaultWith([journal]);
+		const { gone, asked } = await remove(vault, "cleaning.md#2026-11-09#0", false);
+		assert.deepEqual({ gone, asked }, { gone: false, asked: ['The record 2026-11-09 in "cleaning"'] });
+		assert.equal(vault.notes.get("cleaning.md")?.content, journal.content);
 	});
 });

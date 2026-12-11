@@ -104,6 +104,8 @@ width: 180
 
 The two gestures can be swapped in the settings, for tables and for checklists apart.
 
+`Option` / `Alt` + click deletes the entry of the day. An entry that still holds nothing but its template goes at once; one you have written in asks first. The note goes where Obsidian sends deleted files, a journal record is cut out of its journal. A day with several entries is left alone.
+
 **Entry note example**:
 ```yaml
 ---
@@ -263,7 +265,7 @@ show: due
 ````
 
 - The day is today, or the day named in `start`. The list shows that day, and a click writes into it.
-- A box works as a cell does: the same three states, the same `mark`, the same colour, the same click and `Cmd`/`Ctrl` + click, the same preview on hover. The name of a track opens its note.
+- A box works as a cell does: the same three states, the same `mark`, the same colour, the same click, `Cmd`/`Ctrl` + click and `Option`/`Alt` + click, the same preview on hover. The name of a track opens its note.
 - The list looks like any task list of your vault: your theme dresses it, and a checked track looks like a task that is done.
 - With `show: due` it lists the regular tracks that are due on that day. The period is counted to the day of the list, from what had been checked by then: a list for 5 November shows what was due on 5 November.
 - `title` puts a line above the list. Without it, a list with `start` shows its date, and a list of today shows no line.

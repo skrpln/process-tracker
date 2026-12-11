@@ -1,10 +1,9 @@
 // Process Tracker — plugin entry point.
 // Wires the pure layers together: parse -> select -> date grid -> render.
 
-import { Notice, Plugin, debounce } from "obsidian";
-import type { EventRef, Events, MarkdownPostProcessorContext, TFile } from "obsidian";
+import { Notice, Plugin, debounce, parseYaml, requireApiVersion } from "obsidian";
+import type { App, EventRef, Events, MarkdownPostProcessorContext, TFile } from "obsidian";
 import type {
-	ClickAction,
 	EntriesMode,
 	Entry,
 	EntryDays,
@@ -16,6 +15,7 @@ import { parseCodeBlock } from "./codeblock/parse.ts";
 import { DEFAULT_TITLE, checklistCaption } from "./codeblock/title.ts";
 import { CODE_BLOCK_LANGUAGE, DEFAULT_DAYS, HOVER_SOURCE } from "./constants.ts";
 import { confirmDailyNote } from "./daily/confirm.ts";
+import { confirmDeletion } from "./entry/confirm.ts";
 import {
 	createDailyNote,
 	dailyNotePathOf,
@@ -25,6 +25,7 @@ import {
 } from "./daily/notes.ts";
 import { buildDateColumns, checklistDay, dayMoved, toIsoDate } from "./dates/grid.ts";
 import { cellAction, clickAction } from "./entry/actions.ts";
+import type { CellGesture } from "./entry/actions.ts";
 import { resolveEntriesMode } from "./entry/mode.ts";
 import { recountNested } from "./entry/nested.ts";
 import { belongsTo, recountDay, touchedDays } from "./entry/refresh.ts";
@@ -46,7 +47,7 @@ import {
 	readEntryId,
 } from "./entry/state.ts";
 import type { EntryIndex } from "./entry/state.ts";
-import { createEntry, createRecord, setEntryDone } from "./entry/write.ts";
+import { createEntry, createRecord, deleteEntry, setEntryDone } from "./entry/write.ts";
 import { TrackerBlock } from "./render/block.ts";
 import { ChecklistChild, renderChecklist } from "./render/checklist.ts";
 import { TrackerRenderChild } from "./render/child.ts";
@@ -284,8 +285,8 @@ export default class ProcessTrackerPlugin extends Plugin {
 				elements.frame,
 				this.app,
 				sourcePath,
-				(target, mod) => {
-					const action = clickAction(this.settings.tableClick, mod);
+				(target, mod, alt) => {
+					const action = clickAction(this.settings.tableClick, mod, alt);
 					void this.runCellAction(target, action, options.entries);
 				},
 				{
@@ -371,9 +372,9 @@ export default class ProcessTrackerPlugin extends Plugin {
 				elements.list,
 				this.app,
 				sourcePath,
-				(target, mod) => {
+				(target, mod, alt) => {
 					if (outlived()) return;
-					const action = clickAction(this.settings.checklistClick, mod);
+					const action = clickAction(this.settings.checklistClick, mod, alt);
 					void this.runCellAction(target, action, options.entries);
 				},
 				{
@@ -853,11 +854,13 @@ export default class ProcessTrackerPlugin extends Plugin {
 	 * elsewhere in the vault is the business of the subscription to `metadataCache`.
 	 *
 	 * `asked` is the action of the click — the entry, or its status — as the settings give it
-	 * to the gesture; a cell of a table and a box of a checklist both come here.
+	 * to the gesture, or the deletion Option asks for; a cell of a table and a box of a
+	 * checklist both come here. A deleted entry leaves its days at once: the cells that showed
+	 * it are recounted without it, before the vault reports the change.
 	 */
 	private async runCellAction(
 		target: CellTarget,
-		asked: ClickAction,
+		asked: CellGesture,
 		blockMode: EntriesMode | null,
 	): Promise<void> {
 		const action = cellAction(target.state, target.entryIds.length, asked);
@@ -882,6 +885,14 @@ export default class ProcessTrackerPlugin extends Plugin {
 			if (action.kind === "toggle") {
 				const days = await setEntryDone(this.app, id, action.done, target.date, this.names);
 				this.repaint([{ id, entries: this.afterWrite(id, target.trackPath, days) }]);
+				return;
+			}
+			if (action.kind === "delete") {
+				const ask = (question: string): Promise<boolean> => confirmDeletion(this.app, question);
+				const trash = (file: TFile): Promise<void> => trashNote(this.app, file);
+				if (await deleteEntry(this.app, id, target.trackPath, ask, trash, parseYaml, this.names)) {
+					this.repaint([{ id, entries: [] }]);
+				}
 				return;
 			}
 			await this.openEntry(id, target.trackPath);
@@ -1027,6 +1038,19 @@ function descendantsByTrack(tree: TrackTree, tracks: TrackCard[]): Map<string, s
 		if (below.length > 0) descendants.set(track.path, below);
 	}
 	return descendants;
+}
+
+/**
+ * Sends a deleted entry note where the settings of Obsidian send deleted files: the trash of
+ * the system or `.trash` of the vault. Obsidian before 1.6.6 cannot read those settings for a
+ * plugin, so there the note goes to the trash of the system ([[entry#Удаление|entry]]).
+ */
+async function trashNote(app: App, file: TFile): Promise<void> {
+	if (requireApiVersion("1.6.6")) {
+		await app.fileManager.trashFile(file);
+	} else {
+		await app.vault.trash(file, true);
+	}
 }
 
 function message(error: unknown): string {

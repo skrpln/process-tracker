@@ -99,7 +99,8 @@ export class CellPointerChild extends MarkdownRenderChild implements HoverParent
 		private readonly frame: HTMLElement,
 		private readonly app: App,
 		private readonly sourcePath: string,
-		private readonly onClick: (target: CellTarget, mod: boolean) => void,
+		/** A click on a cell, and whether it was made with the modifier and with Option. */
+		private readonly onClick: (target: CellTarget, mod: boolean, alt: boolean) => void,
 		private readonly handlers: DayHandlers,
 		private readonly onDailyNote: DailyNoteRequest,
 		/** What the properties of an entry are called, for reading the entries of a cell. */
@@ -164,7 +165,7 @@ export class CellPointerChild extends MarkdownRenderChild implements HoverParent
 			event.preventDefault();
 			// The day is about to change; a list drawn from the old one would lie.
 			this.closeDay();
-			this.onClick(target, Keymap.isModifier(event, "Mod"));
+			this.onClick(target, Keymap.isModifier(event, "Mod"), Keymap.isModifier(event, "Alt"));
 		});
 
 		this.registerDomEvent(this.frame, "mouseover", (event: MouseEvent) => this.onHover(event));

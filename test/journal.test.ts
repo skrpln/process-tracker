@@ -7,6 +7,7 @@ import {
 	readRecords,
 	recordLines,
 	recordPlace,
+	removeRecord,
 	scanOutline,
 	setRecordDone,
 } from "../src/entry/journal.ts";
@@ -372,5 +373,35 @@ describe("endsWithRule", () => {
 
 	it("does not depend on the order the blocks come in", () => {
 		assert.equal(endsWithRule([blocks[3], blocks[0], blocks[2]], 0, 6), true);
+	});
+});
+
+describe("removeRecord", () => {
+	const journal = "# Journal\n\n## 2026-09-29\n- [x] done\n\n---\n\n## 2026-09-28\n- [ ] done\n\n---\n";
+
+	it("takes out a record and leaves one blank line before the next", () => {
+		assert.equal(
+			removeRecord(journal, "2026-09-29", 0),
+			"# Journal\n\n## 2026-09-28\n- [ ] done\n\n---\n",
+		);
+	});
+
+	it("takes out the last record with the blank lines before it", () => {
+		assert.equal(removeRecord(journal, "2026-09-28", 0), "# Journal\n\n## 2026-09-29\n- [x] done\n\n---\n");
+	});
+
+	it("takes out the record of its number among the records of a date", () => {
+		const twice = "## 2026-09-25\n- [x] done\nfirst\n\n## 2026-09-25\n- [x] done\nsecond\n";
+		assert.equal(removeRecord(twice, "2026-09-25", 1), "## 2026-09-25\n- [x] done\nfirst\n");
+		assert.equal(removeRecord(twice, "2026-09-25", 0), "## 2026-09-25\n- [x] done\nsecond\n");
+	});
+
+	it("stops at the next section of a track card", () => {
+		const card = "# Journal\n## 2026-09-29\n- [x] done\n# Links\n";
+		assert.equal(removeRecord(card, "2026-09-29", 0), "# Journal\n# Links\n");
+	});
+
+	it("reports a record that is gone", () => {
+		assert.throws(() => removeRecord(journal, "2026-09-27", 0), /no longer in the journal/);
 	});
 });

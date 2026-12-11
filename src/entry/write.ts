@@ -1,4 +1,5 @@
-// Process Tracker — writing an entry: creating a note or a record, and switching its `done`.
+// Process Tracker — writing an entry: creating a note or a record, switching its `done`,
+// deleting it.
 // Adapter module: the only place in the plugin that changes entries.
 
 import type { App, CachedMetadata, TFile } from "obsidian";
@@ -11,8 +12,11 @@ import {
 	entryPath,
 	normalizeFolder,
 	recordBody,
+	splitNote,
 } from "./compose.ts";
-import { insertRecord, setRecordDone } from "./journal.ts";
+import { insertRecord, removeRecord, setRecordDone } from "./journal.ts";
+import { pristineNote, pristineRecord } from "./pristine.ts";
+import type { NoteParts } from "./pristine.ts";
 import { frontmatterLink, linkedJournal } from "./source.ts";
 import { readDate, readDays, readEntryId } from "./state.ts";
 
@@ -164,6 +168,77 @@ export async function setEntryDone(
 		days = readDays(frontmatter, names);
 	});
 	return days;
+}
+
+/**
+ * Deletes the entry at this address and answers whether it is gone ([[entry#Удаление|entry]]).
+ *
+ * An entry that holds nothing but what its template gave it goes in silence: it was a click,
+ * not a text. One with text of its own goes only after `ask` says yes — it is handed the name
+ * of the entry as the question shows it. `trash` and `parseYaml` are Obsidian's, handed in by
+ * the caller as `fill` is to `createRecord`: this module takes nothing but types from
+ * `obsidian`. What counts as untouched is decided by `pristine.ts` against the template the
+ * track card names now.
+ *
+ * A note is handed to `trash`; a record is cut out of its journal, the rest of the note stays.
+ */
+export async function deleteEntry(
+	app: App,
+	id: string,
+	trackPath: string,
+	ask: (what: string) => Promise<boolean>,
+	trash: (file: TFile) => Promise<void>,
+	parseYaml: (yaml: string) => unknown,
+	names: PropertyNames,
+): Promise<boolean> {
+	const address = readEntryId(id);
+	const record = address.record;
+	const file = app.vault.getFileByPath(address.path);
+	if (file === null) {
+		throw new Error(`the ${record === null ? "entry note" : "journal"} "${address.path}" is gone`);
+	}
+
+	const card = app.vault.getFileByPath(trackPath);
+	const cache = card === null ? null : app.metadataCache.getFileCache(card);
+	const template = card === null ? null : templateOf(app, card, cache, names.template);
+	const templateText = template?.file ? await app.vault.cachedRead(template.file) : null;
+
+	if (record !== null) {
+		// A record is written from the body of the template, and a missing one gives it none.
+		const body = templateText === null ? "" : recordBody(templateText);
+		const what = `The record ${record.date} in "${file.basename}"`;
+		if (!pristineRecord(await app.vault.read(file), record.date, record.nth, body)) {
+			if (!(await ask(what))) return false;
+		}
+		await app.vault.process(file, (text) => removeRecord(text, record.date, record.nth));
+		return true;
+	}
+
+	// A template named but gone leaves nothing to compare with: the note counts as written in.
+	let given: NoteParts | null = null;
+	if (template !== null) {
+		given =
+			templateText === null ? { frontmatter: null, body: "" } : noteParts(templateText, parseYaml);
+	}
+	const own = [names.track, names.created, names.done, names.closed, names.date];
+	if (!pristineNote(noteParts(await app.vault.read(file), parseYaml), given, own)) {
+		if (!(await ask(`"${file.basename}"`))) return false;
+	}
+	await trash(file);
+	return true;
+}
+
+/** A note read into its properties and its text. */
+function noteParts(text: string, parseYaml: (yaml: string) => unknown): NoteParts {
+	const { head, body } = splitNote(text);
+	try {
+		const frontmatter: unknown = head.length === 0 ? {} : parseYaml(head.join("\n"));
+		if (frontmatter === null || frontmatter === undefined) return { frontmatter: {}, body };
+		const map = typeof frontmatter === "object" && !Array.isArray(frontmatter);
+		return { frontmatter: map ? (frontmatter as Record<string, unknown>) : null, body };
+	} catch {
+		return { frontmatter: null, body };
+	}
 }
 
 /**

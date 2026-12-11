@@ -35,7 +35,7 @@ export function composeEntry(
 	fields: EntryFields,
 	names: EntryNames,
 ): string {
-	const { head, body } = split(template ?? "");
+	const { head, body } = splitNote(template ?? "");
 
 	let properties = head;
 	properties = setProperty(properties, names.track, quote(fields.track));
@@ -79,7 +79,7 @@ const COMMAND = "\u0000";
  * A line that held nothing but commands goes with them; a line with text of its own keeps it.
  */
 export function recordBody(template: string): string {
-	const marked = split(template).body.replace(/<%[\s\S]*?%>/g, COMMAND);
+	const marked = splitNote(template).body.replace(/<%[\s\S]*?%>/g, COMMAND);
 	return marked
 		.split("\n")
 		.filter((line) => !line.includes(COMMAND) || withoutCommands(line).trim() !== "")
@@ -97,7 +97,7 @@ function withoutCommands(line: string): string {
 }
 
 /** Splits a note into its frontmatter lines, fences excluded, and everything below. */
-function split(text: string): { head: string[]; body: string } {
+export function splitNote(text: string): { head: string[]; body: string } {
 	const lines = text.split("\n");
 	if (lines[0]?.trim() !== FENCE) return { head: [], body: text };
 
