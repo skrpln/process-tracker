@@ -1,8 +1,8 @@
 // Process Tracker — plugin entry point.
 // Wires the pure layers together: parse -> select -> date grid -> render.
 
-import { Notice, Plugin, debounce, parseYaml, requireApiVersion } from "obsidian";
-import type { App, EventRef, Events, MarkdownPostProcessorContext, TFile } from "obsidian";
+import { Notice, Plugin, debounce, parseYaml } from "obsidian";
+import type { EventRef, Events, MarkdownPostProcessorContext, TFile } from "obsidian";
 import type {
 	EntriesMode,
 	Entry,
@@ -13,7 +13,7 @@ import type {
 } from "./model/types.ts";
 import { parseCodeBlock } from "./codeblock/parse.ts";
 import { DEFAULT_TITLE, checklistCaption } from "./codeblock/title.ts";
-import { CODE_BLOCK_LANGUAGE, DEFAULT_DAYS, HOVER_SOURCE } from "./constants.ts";
+import { CODE_BLOCK_LANGUAGE, DEFAULT_DAYS, HOVER_SOURCE, TODAY_EVENT } from "./constants.ts";
 import { confirmDailyNote } from "./daily/confirm.ts";
 import { confirmDeletion } from "./entry/confirm.ts";
 import {
@@ -24,6 +24,7 @@ import {
 	findDailyNotes,
 } from "./daily/notes.ts";
 import { buildDateColumns, checklistDay, dayMoved, toIsoDate } from "./dates/grid.ts";
+import { today as todayOf } from "./dates/today.ts";
 import { cellAction, clickAction } from "./entry/actions.ts";
 import type { CellGesture } from "./entry/actions.ts";
 import { resolveEntriesMode } from "./entry/mode.ts";
@@ -157,6 +158,17 @@ export default class ProcessTrackerPlugin extends Plugin {
 	}
 
 	/**
+	 * The day the plugin counts as today ([[date-grid#Сегодня|date-grid]]): the day another
+	 * plugin names through `TODAY_EVENT`, or the date of the clock and the hour the day starts.
+	 * Asked anew every time it is needed, never kept.
+	 */
+	private today(): Date {
+		return todayOf(new Date(), this.settings.dayStart, (question) =>
+			this.app.workspace.trigger(TODAY_EVENT, question),
+		);
+	}
+
+	/**
 	 * Renders one code block. State is never cached: the table is rebuilt from
 	 * the metadata cache on every render.
 	 */
@@ -194,7 +206,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 		const element = block.containerEl;
 		try {
 			const { options, warnings } = parseCodeBlock(source);
-			const today = new Date();
+			const today = this.today();
 			const rows = this.rowsFor(options, context.sourcePath, today, warnings);
 
 			if (options.view === "checklist") {
@@ -360,7 +372,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 		if (elements === null) return;
 
 		const outlived = (): boolean => {
-			if (!dayMoved(options.start, day.iso, new Date())) return false;
+			if (!dayMoved(options.start, day.iso, this.today())) return false;
 			redraw();
 			return true;
 		};
@@ -491,7 +503,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 	private rowsOf(source: string, sourcePath: string): string | null {
 		try {
 			const { options } = parseCodeBlock(source);
-			return rowKey(this.rowsFor(options, sourcePath, new Date(), []));
+			return rowKey(this.rowsFor(options, sourcePath, this.today(), []));
 		} catch {
 			return null;
 		}
@@ -889,8 +901,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 			}
 			if (action.kind === "delete") {
 				const ask = (question: string): Promise<boolean> => confirmDeletion(this.app, question);
-				const trash = (file: TFile): Promise<void> => trashNote(this.app, file);
-				if (await deleteEntry(this.app, id, target.trackPath, ask, trash, parseYaml, this.names)) {
+				if (await deleteEntry(this.app, id, target.trackPath, ask, parseYaml, this.names)) {
 					this.repaint([{ id, entries: [] }]);
 				}
 				return;
@@ -1038,19 +1049,6 @@ function descendantsByTrack(tree: TrackTree, tracks: TrackCard[]): Map<string, s
 		if (below.length > 0) descendants.set(track.path, below);
 	}
 	return descendants;
-}
-
-/**
- * Sends a deleted entry note where the settings of Obsidian send deleted files: the trash of
- * the system or `.trash` of the vault. Obsidian before 1.6.6 cannot read those settings for a
- * plugin, so there the note goes to the trash of the system ([[entry#Удаление|entry]]).
- */
-async function trashNote(app: App, file: TFile): Promise<void> {
-	if (requireApiVersion("1.6.6")) {
-		await app.fileManager.trashFile(file);
-	} else {
-		await app.vault.trash(file, true);
-	}
 }
 
 function message(error: unknown): string {

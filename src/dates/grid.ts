@@ -58,10 +58,11 @@ export function checklistDay(start: Date | null, today: Date): DateColumn {
  *
  * A list with no `start` is drawn for the day of the render and stays on screen as long as the
  * note does. Left open overnight, it would write the closing of a track into yesterday — so
- * the day is asked again before every write. A list whose day the block names never moves.
+ * the day is asked again before every write: `today` is today as the plugin counts it at that
+ * moment (`today.ts`). A list whose day the block names never moves.
  */
-export function dayMoved(start: Date | null, drawn: string, now: Date): boolean {
-	return start === null && toIsoDate(now) !== drawn;
+export function dayMoved(start: Date | null, drawn: string, today: Date): boolean {
+	return start === null && toIsoDate(today) !== drawn;
 }
 
 /** Column caption: day of month, always two digits. */

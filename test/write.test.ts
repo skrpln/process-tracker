@@ -422,9 +422,7 @@ describe("deleteEntry", () => {
 			asked.push(what);
 			return answer;
 		};
-		// The plugin hands in a trash of Obsidian's; the stub vault keeps what reached it.
-		const trash = (file: TFile) => vault.app.fileManager.trashFile(file);
-		const gone = await deleteWith(vault.app, id, "cleaning.md", ask, trash, parseYaml, names);
+		const gone = await deleteWith(vault.app, id, "cleaning.md", ask, parseYaml, names);
 		return { gone, asked };
 	}
 

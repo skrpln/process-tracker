@@ -175,19 +175,18 @@ export async function setEntryDone(
  *
  * An entry that holds nothing but what its template gave it goes in silence: it was a click,
  * not a text. One with text of its own goes only after `ask` says yes — it is handed the name
- * of the entry as the question shows it. `trash` and `parseYaml` are Obsidian's, handed in by
- * the caller as `fill` is to `createRecord`: this module takes nothing but types from
- * `obsidian`. What counts as untouched is decided by `pristine.ts` against the template the
- * track card names now.
+ * of the entry as the question shows it. `parseYaml` is Obsidian's, handed in by the caller as
+ * `fill` is to `createRecord`: this module takes nothing but types from `obsidian`. What counts
+ * as untouched is decided by `pristine.ts` against the template the track card names now.
  *
- * A note is handed to `trash`; a record is cut out of its journal, the rest of the note stays.
+ * A note goes where Obsidian sends deleted files — the trash of the system or `.trash` of the
+ * vault, as its settings say. A record is cut out of its journal, the rest of the note stays.
  */
 export async function deleteEntry(
 	app: App,
 	id: string,
 	trackPath: string,
 	ask: (what: string) => Promise<boolean>,
-	trash: (file: TFile) => Promise<void>,
 	parseYaml: (yaml: string) => unknown,
 	names: PropertyNames,
 ): Promise<boolean> {
@@ -224,7 +223,7 @@ export async function deleteEntry(
 	if (!pristineNote(noteParts(await app.vault.read(file), parseYaml), given, own)) {
 		if (!(await ask(`"${file.basename}"`))) return false;
 	}
-	await trash(file);
+	await app.fileManager.trashFile(file);
 	return true;
 }
 

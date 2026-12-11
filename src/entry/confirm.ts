@@ -1,7 +1,7 @@
 // Process Tracker — the question asked before an entry with text of its own is deleted
 // ([[entry#Удаление|entry]]).
 
-import { Modal, Setting, requireApiVersion } from "obsidian";
+import { Modal, Setting } from "obsidian";
 import type { App } from "obsidian";
 
 /**
@@ -36,13 +36,10 @@ class DeletionModal extends Modal {
 
 		new Setting(this.contentEl)
 			.addButton((button) => {
-				button.setButtonText("Delete").onClick(() => this.choose(true));
-				// `setDestructive` came in Obsidian 1.13; before it the red button was this class.
-				if (requireApiVersion("1.13.0")) {
-					button.setDestructive();
-				} else {
-					button.buttonEl.addClass("mod-warning");
-				}
+				button
+					.setButtonText("Delete")
+					.setDestructive()
+					.onClick(() => this.choose(true));
 			})
 			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.choose(false)));
 	}

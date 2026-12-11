@@ -304,6 +304,7 @@ A day without a daily note shows a plain number, so the caption itself tells you
 | First column alignment | How the track names and the corner title stand. The `align` option of a code block overrides it. | center |
 | Click in a table | What a plain click on a cell does: opens the entry, or checks and unchecks the box. `Cmd`/`Ctrl` + click does the other of the two. | opens the entry |
 | Click in a checklist | The same for the boxes of a checklist, set apart from tables. | opens the entry |
+| Day starts at | The hour a new day begins. Before it the plugin still counts the previous date as today: a table without `start`, `show: due` and a checklist of today stay on it. | `00:00` |
 | Entry properties, Track properties | The names of the properties the plugin reads and writes, one field each: `track`, `done`, `created`, `closed`, `date`, `mark` of an entry note, `track_name`, `track_color`, `template`, `entries`, `journal`, `recurrence` of a track note. The link of a track to its parent goes by the same name as `track`. Rename one to match the properties your notes already use; an empty field means the default name. | the names above |
 
 ## Bugs and questions

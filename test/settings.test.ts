@@ -5,6 +5,7 @@ import {
 	DEFAULT_SETTINGS,
 	normalizeAlign,
 	normalizeClick,
+	normalizeDayStart,
 	normalizeEntriesMode,
 	normalizeEntryFolder,
 	normalizePropertyName,
@@ -49,6 +50,7 @@ describe("normalizeSettings", () => {
 			align: "center",
 			tableClick: "open",
 			checklistClick: "open",
+			dayStart: 0,
 			properties: DEFAULT_SETTINGS.properties,
 		});
 	});
@@ -86,6 +88,38 @@ describe("normalizeEntriesMode", () => {
 	it("is read from data.json with the rest", () => {
 		assert.equal(normalizeSettings({ entries: "journal" }).entries, "journal");
 		assert.equal(normalizeSettings({ entries: 1 }).entries, "notes");
+	});
+});
+
+describe("normalizeDayStart", () => {
+	it("keeps an hour from 0 to 23", () => {
+		assert.equal(normalizeDayStart(0), 0);
+		assert.equal(normalizeDayStart(5), 5);
+		assert.equal(normalizeDayStart(23), 23);
+	});
+
+	it("reads the hour the dropdown hands over as text", () => {
+		assert.equal(normalizeDayStart("5"), 5);
+		assert.equal(normalizeDayStart("23"), 23);
+	});
+
+	it("answers midnight for a value that is not an hour of a day", () => {
+		assert.equal(normalizeDayStart(24), 0);
+		assert.equal(normalizeDayStart(-1), 0);
+		assert.equal(normalizeDayStart(5.5), 0);
+		assert.equal(normalizeDayStart(Number.NaN), 0);
+		assert.equal(normalizeDayStart("five"), 0);
+		assert.equal(normalizeDayStart(""), 0);
+		assert.equal(normalizeDayStart("5:00"), 0);
+		assert.equal(normalizeDayStart(null), 0);
+		assert.equal(normalizeDayStart(true), 0);
+	});
+
+	it("is read from data.json with the rest, midnight when nothing is stored", () => {
+		assert.equal(normalizeSettings({ dayStart: 4 }).dayStart, 4);
+		assert.equal(normalizeSettings({ dayStart: "x" }).dayStart, 0);
+		assert.equal(normalizeSettings({}).dayStart, 0);
+		assert.equal(DEFAULT_SETTINGS.dayStart, 0);
 	});
 });
 

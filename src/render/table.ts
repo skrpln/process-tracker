@@ -754,7 +754,8 @@ function showDay(cell: HTMLElement, own: readonly Entry[], nested: readonly Entr
  * itself ([[checklist-view]]).
  */
 function boxOf(cell: HTMLElement): HTMLInputElement | null {
-	if (cell.matches("input")) return cell as HTMLInputElement;
+	// By the tag, not by `instanceof`: a table in a popout window has the classes of that window.
+	if (cell.tagName === "INPUT") return cell as HTMLInputElement;
 	return cell.querySelector<HTMLInputElement>('input[type="checkbox"]');
 }
 
@@ -789,11 +790,10 @@ function showMark(cell: HTMLElement, mark: string | null): void {
 	}
 	// Right after the box, whatever else its parent holds: the name of a track follows the box
 	// of a checklist, and the sign takes the place of the box, not of the name. Made by the
-	// document of the box — a table in a popout window lives in another one.
-	const made = box.ownerDocument.createElement("span");
-	made.className = MARK_CLASS;
-	made.textContent = mark;
-	box.after(made);
+	// parent of the box, in its document — a table in a popout window lives in another one.
+	const parent = box.parentElement;
+	if (parent === null) return;
+	box.after(parent.createSpan({ cls: MARK_CLASS, text: mark }));
 }
 
 /** The sign that stands in for a box: the element right after it, when it is one. */

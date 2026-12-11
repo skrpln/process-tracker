@@ -1,7 +1,7 @@
 // Process Tracker — the settings tab of the plugin ([[architecture]]).
 // Adapter module: describes the fields and writes them into the settings, nothing else.
 
-import { PluginSettingTab, Setting } from "obsidian";
+import { PluginSettingTab } from "obsidian";
 import type { App, SettingDefinitionItem } from "obsidian";
 import type ProcessTrackerPlugin from "./main.ts";
 import { DEFAULT_PROPERTY_NAMES } from "./constants.ts";
@@ -10,6 +10,7 @@ import {
 	DEFAULT_SETTINGS,
 	normalizeAlign,
 	normalizeClick,
+	normalizeDayStart,
 	normalizeEntriesMode,
 	normalizeEntryFolder,
 	normalizePropertyName,
@@ -17,12 +18,15 @@ import {
 } from "./settings.ts";
 import type { ProcessTrackerSettings } from "./settings.ts";
 
-/** One field of the tab: what it is called, what it says, how a value is cleaned up. */
+/**
+ * One field of the tab: what it is called, what it says, how a value is cleaned up. A control
+ * shows its value as text; the hour the day starts is stored as a number.
+ */
 interface FieldBase {
 	key: Exclude<keyof ProcessTrackerSettings, "properties">;
 	name: string;
 	desc: string;
-	normalize: (value: unknown) => string;
+	normalize: (value: unknown) => string | number;
 }
 
 interface TextField extends FieldBase {
@@ -57,10 +61,15 @@ const CLICK_OPTIONS: Record<ClickAction, string> = {
 	status: "Check and uncheck",
 };
 
+/** The hours a day can start at: the stored hour -> what the reader sees, `0` -> `00:00`. */
+const DAY_START_OPTIONS: Record<string, string> = Object.fromEntries(
+	Array.from({ length: 24 }, (_, hour) => [String(hour), `${String(hour).padStart(2, "0")}:00`]),
+);
+
 /**
  * The settings of [[expectation]] §10: the tag of a track card, the folder of entries, how new
- * entries are made, how the first column stands, and what a plain click does in a table and in
- * a checklist.
+ * entries are made, how the first column stands, what a plain click does in a table and in a
+ * checklist, and the hour a new day begins.
  */
 const FIELDS: readonly Field[] = [
 	{
@@ -120,6 +129,14 @@ const FIELDS: readonly Field[] = [
 			"other of the two.",
 		options: CLICK_OPTIONS,
 		normalize: normalizeClick,
+	},
+	{
+		type: "dropdown",
+		key: "dayStart",
+		name: "Day starts at",
+		desc: "The hour a new day begins. Earlier than that, today is still the previous date.",
+		options: DAY_START_OPTIONS,
+		normalize: normalizeDayStart,
 	},
 ];
 
@@ -189,9 +206,8 @@ const PROPERTY_PREFIX = "properties.";
  * Every change is cleaned up and saved — Obsidian has no Save button, and a settings tab
  * that loses what was typed is worse than none.
  *
- * The fields are described once and drawn two ways. Obsidian 1.13 and later draw them from
- * `getSettingDefinitions` and find them in the search of the settings window; an older
- * Obsidian calls `display`, which draws the same fields by hand.
+ * Obsidian draws the fields from `getSettingDefinitions` and finds them in the search of the
+ * settings window.
  *
  * A changed setting reaches a table at its next render: the plugin builds the table from the
  * code block of the note, and only Obsidian can ask a note to render again.
@@ -238,7 +254,7 @@ export class ProcessTrackerSettingTab extends PluginSettingTab {
 		if (property !== undefined) return this.plugin.settings.properties[property];
 
 		const field = fieldOf(key);
-		return field === undefined ? undefined : this.plugin.settings[field.key];
+		return field === undefined ? undefined : String(this.plugin.settings[field.key]);
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
@@ -256,46 +272,10 @@ export class ProcessTrackerSettingTab extends PluginSettingTab {
 		const field = fieldOf(key);
 		if (field === undefined) return;
 		// Each field cleans its own value, so the value fits the key it came with.
-		(this.plugin.settings as unknown as Record<string, string>)[field.key] = field.normalize(value);
+		(this.plugin.settings as unknown as Record<string, unknown>)[field.key] = field.normalize(value);
 		await this.plugin.saveSettings();
 	}
 
-	display(): void {
-		this.containerEl.empty();
-		for (const field of FIELDS) {
-			const setting = new Setting(this.containerEl).setName(field.name).setDesc(field.desc);
-			const value = this.plugin.settings[field.key];
-			const save = (changed: string) => this.setControlValue(field.key, changed);
-
-			if (field.type === "text") {
-				setting.addText((text) =>
-					text.setPlaceholder(field.placeholder).setValue(value).onChange(save),
-				);
-			} else {
-				setting.addDropdown((dropdown) =>
-					dropdown.addOptions(field.options).setValue(value).onChange(save),
-				);
-			}
-		}
-
-		for (const group of PROPERTY_GROUPS) {
-			new Setting(this.containerEl).setName(group.heading).setHeading();
-			for (const field of group.fields) {
-				const name = DEFAULT_PROPERTY_NAMES[field.key];
-				new Setting(this.containerEl)
-					.setName(name)
-					.setDesc(field.desc)
-					.addText((text) =>
-						text
-							.setPlaceholder(name)
-							.setValue(this.plugin.settings.properties[field.key])
-							.onChange((changed) =>
-								this.setControlValue(PROPERTY_PREFIX + field.key, changed),
-							),
-					);
-			}
-		}
-	}
 }
 
 function fieldOf(key: string): Field | undefined {

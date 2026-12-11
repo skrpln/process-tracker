@@ -8,6 +8,13 @@ export const CODE_BLOCK_LANGUAGE = "process-tracker";
 /** Name the plugin registers with the core Page preview plugin, for hover previews. */
 export const HOVER_SOURCE = "process-tracker";
 
+/**
+ * The workspace event through which another plugin can name today for the tracker
+ * ([[date-grid#Сегодня|date-grid]]). The tracker triggers it with `{ day: null }`; a subscriber
+ * writes the day into `day` as `YYYY-MM-DD`.
+ */
+export const TODAY_EVENT = "process-tracker:today";
+
 /** Number of date columns used when `days` is not set. */
 export const DEFAULT_DAYS = 7;
 

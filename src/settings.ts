@@ -22,6 +22,11 @@ export interface ProcessTrackerSettings {
 	tableClick: ClickAction;
 	/** The same for a box of a checklist, set apart from the table. */
 	checklistClick: ClickAction;
+	/**
+	 * The hour a new day begins, 0 to 23: earlier than that, today is still the previous date
+	 * ([[expectation]] §13).
+	 */
+	dayStart: number;
 	/** What the properties the plugin reads and writes are called in this vault. */
 	properties: PropertyNames;
 }
@@ -33,6 +38,7 @@ export const DEFAULT_SETTINGS: ProcessTrackerSettings = {
 	align: "center",
 	tableClick: "open",
 	checklistClick: "open",
+	dayStart: 0,
 	properties: { ...DEFAULT_PROPERTY_NAMES },
 };
 
@@ -67,6 +73,15 @@ export function normalizeAlign(value: unknown): NamesAlign {
 export function normalizeClick(value: unknown): ClickAction {
 	const word = typeof value === "string" ? value.trim().toLowerCase() : "";
 	return word === "status" ? "status" : "open";
+}
+
+/**
+ * The hour a day starts: a whole number from 0 to 23, or the same written as text, the way a
+ * dropdown hands it over. Anything else is midnight, where the day always began.
+ */
+export function normalizeDayStart(value: unknown): number {
+	const hour = typeof value === "string" && /^\d{1,2}$/.test(value) ? Number(value) : value;
+	return typeof hour === "number" && Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 0;
 }
 
 /**
@@ -108,6 +123,7 @@ export function normalizeSettings(data: unknown): ProcessTrackerSettings {
 		align: normalizeAlign(stored.align),
 		tableClick: normalizeClick(stored.tableClick),
 		checklistClick: normalizeClick(stored.checklistClick),
+		dayStart: normalizeDayStart(stored.dayStart),
 		properties: normalizePropertyNames(stored.properties),
 	};
 }
