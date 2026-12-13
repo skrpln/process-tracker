@@ -59,6 +59,7 @@ import { ColumnResizeChild, writeWidth } from "./render/resize.ts";
 import {
 	cellsAt,
 	cellsOfRow,
+	cellsOfTrack,
 	cellsShowing,
 	descendantsOfRow,
 	dressDayCaption,
@@ -75,14 +76,22 @@ import {
 import { ProcessTrackerSettingTab } from "./settings-tab.ts";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./settings.ts";
 import type { ProcessTrackerSettings } from "./settings.ts";
-import { applyDueFilter, applyTrackFilter, dataviewState } from "./tracks/dataview.ts";
+import {
+	applyDueFilter,
+	applyTrackFilter,
+	dataviewState,
+	getDataviewApi,
+	readPeriod,
+} from "./tracks/dataview.ts";
 import { closedDays } from "./tracks/due.ts";
 import { trackParents } from "./tracks/links.ts";
 import { selectTracks } from "./tracks/select.ts";
 import { toTrackCard } from "./tracks/source.ts";
 import { outlineRows } from "./tracks/outline.ts";
 import type { OutlineRow } from "./tracks/outline.ts";
-import { buildTrackTree, descendantsOf } from "./tracks/tree.ts";
+import { ShareBook } from "./tracks/share.ts";
+import type { BottomTrack } from "./tracks/share.ts";
+import { buildTrackTree, childrenOf, descendantsOf } from "./tracks/tree.ts";
 import type { TrackTree } from "./tracks/tree.ts";
 
 /**
@@ -105,6 +114,11 @@ interface BlockRows {
 	entries: EntryIndex;
 	/** How many tracks `show: due` left out of the rows. */
 	notDue: number;
+	/**
+	 * What a heatmap counts the share of the rows by ([[rendering#Хитмап по доле|Хитмап по
+	 * доле]]). Made when asked for: a block whose rows are only compared needs none.
+	 */
+	shares: () => ShareBook | null;
 }
 
 /** One entry the plugin has just written: its address, and what it is after the write. */
@@ -122,6 +136,9 @@ export default class ProcessTrackerPlugin extends Plugin {
 	 * block.
 	 */
 	private readonly tables = new Set<HTMLElement>();
+
+	/** The share books of the heatmaps on screen, by table; each leaves with its table. */
+	private readonly shares = new WeakMap<HTMLElement, ShareBook>();
 
 	/** What is unfolded in the tables of subtracks, note by note, on this device. */
 	private readonly folds = new FoldMemory(this.app);
@@ -251,6 +268,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 		const place = dailyNotePlace(this.app, options.dailyNoteDir, warnings);
 		const days = columns.map((column) => column.iso);
 		const unfolded = this.folds.unfoldedIn(sourcePath);
+		const shares = options.heatmap ? rows.shares() : null;
 
 		const elements = renderTracker(element, {
 			tracks: rows.tracks,
@@ -260,6 +278,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 			outline: rows.outline,
 			unfolded,
 			heatmap: options.heatmap,
+			shares,
 			dailyNotes: place === null ? new Map() : findDailyNotes(this.app, place, days),
 			dailyNotesCreatable: place !== null,
 			trackColor: options.trackColor,
@@ -277,6 +296,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 			notDue: rows.notDue,
 		});
 		if (elements === null) return;
+		if (shares !== null) this.shares.set(elements.scroll, shares);
 
 		// The day captions carry no month, so the corner caption follows the scroll.
 		block.hold(
@@ -438,10 +458,11 @@ export default class ProcessTrackerPlugin extends Plugin {
 		for (const below of descendants.values()) {
 			for (const path of below) journals.add(path);
 		}
-		const entries = buildEntryIndex([
-			...notes,
-			...collectJournalEntries(this.app, Array.from(journals), this.names),
-		]);
+		const all = [...notes, ...collectJournalEntries(this.app, Array.from(journals), this.names)];
+		const entries = buildEntryIndex(all);
+		const cardOf = new Map(tagged.map((track) => [track.path, track]));
+		const shares = (rows: readonly TrackCard[]) => (): ShareBook | null =>
+			this.shareBook(rows, descendants, tree, cardOf, all);
 
 		const listDay =
 			options.view === "checklist" ? checklistDay(options.start, today).iso : null;
@@ -458,13 +479,12 @@ export default class ProcessTrackerPlugin extends Plugin {
 				: candidates;
 		if (!outlined) {
 			const notDue = filtered.length - due.length;
-			return { tracks: due, outline: null, descendants, entries, notDue };
+			return { tracks: due, outline: null, descendants, entries, notDue, shares: shares(due) };
 		}
 
 		// Which of them stand where is the business of the tree: a row under its parent, a
 		// subtrack out of sight leaving its own in sight to the track above it.
 		const inSight = new Set(due.map((track) => track.path));
-		const cardOf = new Map(tagged.map((track) => [track.path, track]));
 		const laid = outlineRows(
 			tree,
 			filtered.map((track) => track.path),
@@ -473,13 +493,55 @@ export default class ProcessTrackerPlugin extends Plugin {
 			const card = cardOf.get(row.path);
 			return card === undefined ? [] : [{ row, card }];
 		});
+		const tracks = laid.map((place) => place.card);
 		return {
-			tracks: laid.map((place) => place.card),
+			tracks,
 			outline: laid.map((place) => place.row),
 			descendants,
 			entries,
 			notDue: filtered.filter((track) => !inSight.has(track.path)).length,
+			shares: shares(tracks),
 		};
+	}
+
+	/**
+	 * The share book of a heatmap ([[rendering#Хитмап по доле|Хитмап по доле]]): the tracks at
+	 * the bottom of the tree below each row — the ones with nothing below them — with the period
+	 * of each and the day its card was made, and their entries.
+	 *
+	 * The periods are read by Dataview, as `show: due` reads them; without it no track is
+	 * regular, and `null` leaves every row to its marks, as does a table with no regular track
+	 * at the bottom. The day of a card is the day its file was made.
+	 */
+	private shareBook(
+		rows: readonly TrackCard[],
+		descendants: ReadonlyMap<string, readonly string[]>,
+		tree: TrackTree,
+		cards: ReadonlyMap<string, TrackCard>,
+		entries: readonly Entry[],
+	): ShareBook | null {
+		const api = getDataviewApi(this.app);
+		if (api === null) return null;
+
+		const bottom = new Map<string, string[]>();
+		const tracks = new Map<string, BottomTrack>();
+		for (const row of rows) {
+			const below = (descendants.get(row.path) ?? []).filter(
+				(path) => childrenOf(tree, path).length === 0,
+			);
+			if (below.length === 0) continue;
+			bottom.set(row.path, below);
+			for (const path of below) {
+				const card = cards.get(path);
+				if (card === undefined || tracks.has(path)) continue;
+				tracks.set(path, {
+					period: readPeriod(api, card.frontmatter[this.names.recurrence]),
+					since: toIsoDate(new Date(card.ctime)),
+				});
+			}
+		}
+		const regular = Array.from(tracks.values()).some((track) => track.period !== null);
+		return regular ? new ShareBook(bottom, tracks, entries) : null;
 	}
 
 	/**
@@ -583,7 +645,8 @@ export default class ProcessTrackerPlugin extends Plugin {
 	 * vault; with no table on screen the handler returns before it reads anything at all.
 	 *
 	 * A journal is a note of many entries, so a change to it recounts the rows of the tracks that
-	 * keep it, not a day ([[entry#Журнал трека|entry]]).
+	 * keep it, not a day ([[entry#Журнал трека|entry]]). The share book of a heatmap takes the
+	 * records again too, of the tracks at the bottom that keep the note.
 	 *
 	 * Track cards are not watched as cards. A tag taken off a card changes the rows of the table,
 	 * not a cell in it, and that is the business of the next render ([[architecture]]); a card
@@ -610,7 +673,16 @@ export default class ProcessTrackerPlugin extends Plugin {
 			}
 			return answer;
 		};
-		for (const table of this.tables) this.recountJournal(table, file.path, keeps);
+		for (const table of this.tables) {
+			// The repaint has dropped from the share book what the note held, records too; the
+			// records it holds now are counted again, and the rows above them recounted below.
+			const book = this.shares.get(table);
+			if (book !== undefined && !gone) {
+				const keepers = Array.from(book.tracks()).filter(keeps);
+				book.update([], collectJournalEntries(this.app, keepers, this.names));
+			}
+			this.recountJournal(table, file.path, keeps);
+		}
 	}
 
 	/**
@@ -632,6 +704,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 		path: string,
 		keeps: (trackPath: string) => boolean,
 	): void {
+		const book = this.shares.get(table);
 		for (const row of rowsOfJournal(table, path, keeps)) {
 			const trackPath = row.dataset.track ?? "";
 			const records = journalEntries(this.app, trackPath, this.names);
@@ -662,6 +735,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 					cell,
 					entries.sort(byId),
 					recountNested(day.date, below, nested, recordsBelow),
+					book?.shareOf(trackPath, day.date) ?? null,
 				);
 			}
 		}
@@ -679,6 +753,10 @@ export default class ProcessTrackerPlugin extends Plugin {
 	 * which are taken as given. So a day that holds two entries answers for both, and an entry
 	 * that left the day leaves the rest of it standing. The work is bounded by the entries of
 	 * the days touched, not by the size of the vault.
+	 *
+	 * A heatmap that fills its rows by their share counts the change in its share book first. A
+	 * day closed or opened below such a row moves what is due on the days after it, so the row
+	 * is recounted whole, every cell of it ([[rendering#Хитмап по доле|Хитмап по доле]]).
 	 */
 	private repaint(writes: readonly Write[]): void {
 		const ids = writes.map((write) => write.id);
@@ -696,9 +774,26 @@ export default class ProcessTrackerPlugin extends Plugin {
 			// The rows with tracks below them are asked for only where an entry stands to be
 			// placed: an event about a note that is no entry stops here.
 			const above = changed.length === 0 ? [] : rowsWithDescendants(table);
+			// The share book takes the change before any cell is painted from it.
+			const book = this.shares.get(table);
+			const counted = book?.update(ids, changed) ?? [];
+			const painted = new Set<HTMLElement>();
 			// A track under two parents stands in two rows, and both show the day.
 			for (const day of touchedDays(shown, changed, above)) {
-				for (const cell of cellsAt(table, day)) this.paint(cell, day, ids, changed);
+				for (const cell of cellsAt(table, day)) {
+					this.paint(cell, day, ids, changed, book);
+					painted.add(cell);
+				}
+			}
+
+			// A day closed or opened below a row changes what is due on the days after it, so
+			// a row counted by its share is recounted whole ([[rendering#Хитмап по доле|Хитмап
+			// по доле]]).
+			for (const row of counted) {
+				for (const cell of cellsOfTrack(table, row)) {
+					const day = readCellRef(cell);
+					if (day !== null && !painted.has(cell)) this.paint(cell, day, ids, changed, book);
+				}
 			}
 		}
 	}
@@ -708,13 +803,15 @@ export default class ProcessTrackerPlugin extends Plugin {
 	 * from the metadata cache, and the entries the caller knows better are taken as given — as
 	 * the event brought them, or as a write has just left them. The entries below the track of
 	 * the cell are counted the same way, each read as an entry of the track the cell names for
-	 * it ([[nested-tracks]]).
+	 * it ([[nested-tracks]]). In a heatmap the share of the day is read off the share book of the
+	 * table.
 	 */
 	private paint(
 		cell: HTMLElement,
 		day: CellRef,
 		known: readonly string[],
 		changed: readonly Entry[],
+		book: ShareBook | undefined,
 	): void {
 		const rest: Entry[] = [];
 		for (const id of entryIdsOf(cell)) {
@@ -735,6 +832,7 @@ export default class ProcessTrackerPlugin extends Plugin {
 			cell,
 			recountDay(day, rest, changed),
 			recountNested(day.date, below, restBelow, changed),
+			book?.shareOf(day.trackPath, day.date) ?? null,
 		);
 	}
 

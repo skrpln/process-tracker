@@ -13,6 +13,7 @@ import {
 	entryId,
 	findEntries,
 	heatLevel,
+	shareLevel,
 	standingIn,
 } from "../entry/state.ts";
 import type { EntryIndex } from "../entry/state.ts";
@@ -27,6 +28,7 @@ import type {
 import { resolveTrackColor } from "../tracks/color.ts";
 import { visibleRows } from "../tracks/outline.ts";
 import type { OutlineRow } from "../tracks/outline.ts";
+import type { Share, ShareBook } from "../tracks/share.ts";
 import { streakEdges, strokeMarks } from "./stroke.ts";
 import type { StrokeEdges, StrokeMark } from "./stroke.ts";
 
@@ -216,6 +218,11 @@ export interface TrackerView {
 	unfolded: ReadonlySet<string>;
 	/** Whether a closed day is filled with colour instead of checked ([[expectation]] §9). */
 	heatmap: boolean;
+	/**
+	 * What a heatmap fills the rows with regular tracks below them by: the share of the day
+	 * ([[rendering#Хитмап по доле|Хитмап по доле]]). `null` — every row is filled by its marks.
+	 */
+	shares: ShareBook | null;
 	/** Colour of this table, for the tracks whose card names none. `null` — the theme decides. */
 	trackColor: string | null;
 	/** Whether a streak of closed days is threaded together ([[expectation]] §9). */
@@ -478,6 +485,7 @@ function renderDatesBody(table: HTMLTableElement, view: TrackerView): void {
 		const day = (date: string): Day => ({
 			own: findEntries(view.entries, track.path, date),
 			nested: nestedEntries(view.entries, below, date),
+			share: view.shares?.shareOf(track.path, date) ?? null,
 		});
 		const thread = rowStroke(row, view, day);
 		view.columns.forEach((column, index) => {
@@ -510,6 +518,8 @@ export function dressRow(
 interface Day {
 	own: readonly Entry[];
 	nested: readonly Entry[];
+	/** What the tracks at the bottom below it did that day, in a heatmap that counts it so. */
+	share: Share | null;
 }
 
 /**
@@ -700,20 +710,21 @@ function renderCheckCell(
 		cls: "task-list-item-checkbox",
 		type: "checkbox",
 	});
-	showDay(cell, day.own, day.nested);
+	showDay(cell, day.own, day.nested, day.share);
 }
 
 /**
- * Repaints one cell from the entries of its day — the track's own and those below it — after
- * the day changed. The table is not rebuilt: a rebuild would throw away the scroll position
- * of the table the reader is working in.
+ * Repaints one cell from the entries of its day — the track's own and those below it — and,
+ * in a heatmap, from the share of the day, after the day changed. The table is not rebuilt: a
+ * rebuild would throw away the scroll position of the table the reader is working in.
  */
 export function paintCell(
 	cell: HTMLElement,
 	entries: readonly Entry[],
 	nested: readonly Entry[] = [],
+	share: Share | null = null,
 ): void {
-	showDay(cell, entries, nested);
+	showDay(cell, entries, nested, share);
 
 	// The thread of the row follows the cell: a day just closed can finish a streak, and a
 	// checkmark taken back breaks one. A row without a thread returns from here at once.
@@ -724,7 +735,12 @@ export function paintCell(
  * Writes a day into its cell: the state, the addresses, the box, the mark and the note of a
  * draft. One function for the render and for the repaint, so the two cannot drift apart.
  */
-function showDay(cell: HTMLElement, own: readonly Entry[], nested: readonly Entry[]): void {
+function showDay(
+	cell: HTMLElement,
+	own: readonly Entry[],
+	nested: readonly Entry[],
+	share: Share | null = null,
+): void {
 	const date = cell.dataset.date ?? "";
 	const state = cellState(own, date, nested);
 	const ownState = cellState(own, date);
@@ -740,7 +756,12 @@ function showDay(cell: HTMLElement, own: readonly Entry[], nested: readonly Entr
 	const box = boxOf(cell);
 	if (box !== null) box.checked = state === "done";
 	const mark = cellMark(own, date, nested);
-	const heat = cell.closest(`.${HEATMAP_CLASS}`) === null ? null : heatLevel(state, mark);
+	// A closed day of a row counted by its share is filled by the share, and the mark of one
+	// entry would say nothing about it; a day with nothing due is left to the mark
+	// ([[rendering#Хитмап по доле|Хитмап по доле]]).
+	const byShare = share === null || state !== "done" ? null : shareLevel(share.done, share.due);
+	const heat =
+		cell.closest(`.${HEATMAP_CLASS}`) === null ? null : (byShare ?? heatLevel(state, mark));
 	// A filled day of a heatmap shows a sign with no glyph: the patch stands where the box
 	// stood, as a mark does, and the digit it is filled by is not written ([[rendering]]).
 	showMark(cell, heat === null ? mark : "");
@@ -927,6 +948,11 @@ export function rowsOfJournal(
 /** The cells of one row, in the order of the columns. */
 export function cellsOfRow(row: HTMLElement): HTMLElement[] {
 	return cellsOf(row, "");
+}
+
+/** The cells of a track: of its row, or of both when it stands under two parents. */
+export function cellsOfTrack(root: HTMLElement, trackPath: string): HTMLElement[] {
+	return cellsOf(root, `[data-track=${quote(trackPath)}]`);
 }
 
 /**

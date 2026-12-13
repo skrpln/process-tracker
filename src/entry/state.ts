@@ -306,3 +306,12 @@ export function heatLevel(state: CellState, mark: string | null): number | null 
 	if (mark === null) return MAX_HEAT;
 	return /^[0-9]$/.test(mark) ? Number(mark) : null;
 }
+
+/**
+ * How deep a closed day of a heatmap is filled by its share ([[expectation]] §9): `done` of the
+ * `due` tracks at the bottom below the row, as a part of `MAX_HEAT`, a half rounded up. Nothing
+ * done is 0 and all done is `MAX_HEAT`; `null` — nothing was due, and the mark decides.
+ */
+export function shareLevel(done: number, due: number): number | null {
+	return due === 0 ? null : Math.round((done * MAX_HEAT) / due);
+}

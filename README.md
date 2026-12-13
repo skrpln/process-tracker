@@ -70,7 +70,7 @@ width: 180
 | `show`        | `all`, `due`                                                 | `all`       | Every track, or only the regular tracks that are due. |
 | `view`        | `table`, `checklist`                                         | `table`     | A table of days, or a checklist of one day — see "A checklist for the day". |
 | `subtracks`   | `true`, `false`                                              | `false`     | Folds the rows into a tree: a track stands under its parent, behind a triangle — see "Tracks inside tracks". |
-| `heatmap`     | `true`, `false`                                              | `false`     | Fills a checked day with the colour of its track, as deep as its `mark` digit says — see the note on `mark` below. |
+| `heatmap`     | `true`, `false`                                              | `false`     | Fills a checked day with the colour of its track, as deep as its `mark` digit says, or as the share of the tracks below it done that day — see the note on `mark` below. |
 
 >[!tip] 
 > - the `track` option needs the [Dataview](https://github.com/blacksmithgu/obsidian-dataview) community plugin, and takes what a Dataview query takes: `FROM #health or #sport`, `FROM "Health"`, `WHERE priority > 2`, or a source and a condition together;
@@ -136,6 +136,8 @@ A click on an empty cell makes a note with `created` set to the day of the cell,
 `mark` lets a day say how it went: a checked day shows the first sign of the value — a digit, a letter or an emoji — in place of its checkmark. `mark: 4` shows `4`, `mark: 🔥` shows 🔥; one sign fits in a cell, so `mark: 10` shows `1`. An outlined box keeps its box, and so does a day with several entries.
 
 To read a run of digits at a glance, add `heatmap: true` to the block. A checked day is then filled with colour instead of checked — the colour of its track, or for a track without one, the colour of links in your theme: `mark: 9` is the colour itself, lower digits are more transparent, down to `mark: 0`, the faintest that still stands apart from an empty box. The digit itself is not written. A checked day with no digit, or with several entries, is filled to the full. A mark that is not a digit, such as 🔥, shows as usual, and so do empty and outlined boxes. `stroke` does nothing in a heatmap: a run of days shows by its colour.
+
+A track with regular tracks below it is filled by how much of the day was done: the tracks at the bottom of its tree checked that day, out of those due that day. All of them checked is the full colour, one of twenty the faintest. A track at the bottom is due on a day it is checked on, on a day its `recurrence` has come round by, or — never checked yet — from the day its note was made; once due, it stays due every day until it is checked. Such a cell shows no `mark`. On a day with nothing due below it, the cell is filled by its mark, as above.
 
 ### Entries as journal records
 

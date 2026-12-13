@@ -22,6 +22,7 @@ import {
 	readSoleSign,
 	readTrackLink,
 	readTrackLinks,
+	shareLevel,
 	standingIn,
 } from "../src/entry/state.ts";
 import { DEFAULT_PROPERTY_NAMES } from "../src/constants.ts";
@@ -417,6 +418,37 @@ describe("heatLevel", () => {
 		assert.equal(heatLevel("draft", "7"), null);
 		assert.equal(heatLevel("draft", null), null);
 		assert.equal(heatLevel("empty", null), null);
+	});
+});
+
+describe("shareLevel", () => {
+	it("fills a day where nothing due was done the faintest", () => {
+		assert.equal(shareLevel(0, 1), 0);
+		assert.equal(shareLevel(0, 20), 0);
+	});
+
+	it("fills one of twenty the faintest too", () => {
+		assert.equal(shareLevel(1, 20), 0);
+	});
+
+	it("fills half of it to the middle, a half rounded up", () => {
+		assert.equal(shareLevel(1, 2), 5);
+		assert.equal(shareLevel(5, 10), 5);
+	});
+
+	it("fills the share of nine, rounded", () => {
+		assert.equal(shareLevel(1, 3), 3);
+		assert.equal(shareLevel(2, 3), 6);
+		assert.equal(shareLevel(3, 4), 7);
+	});
+
+	it("fills a day where all that was due was done to the full", () => {
+		assert.equal(shareLevel(1, 1), 9);
+		assert.equal(shareLevel(20, 20), 9);
+	});
+
+	it("leaves a day with nothing due to its mark", () => {
+		assert.equal(shareLevel(0, 0), null);
 	});
 });
 
