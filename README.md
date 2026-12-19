@@ -56,7 +56,7 @@ width: 180
 | Option        | Values                                                       | Default     | What it does                         |
 | ------------- | ------------------------------------------------------------ | ----------- | ------------------------------------ |
 | `track`       | a Dataview filter                                            | every track | Picks which tracks become rows.      |
-| `start`       | `YYYY-MM-DD`                                                 | today       | First day of the window.             |
+| `start`       | `YYYY-MM-DD`, `today`                                        | today       | First day of the window.             |
 | `days`        | a number                                                     | `7`         | How many days the window holds.      |
 | `dates`       | `desc`, `asc`                                                | `desc`      | Which end of the window comes first. |
 | `sort`        | `name`, `ctime`, `mtime` or a property, with `asc` or `desc` | `name asc`  | Define order of the rows.            |
@@ -137,7 +137,7 @@ A click on an empty cell makes a note with `created` set to the day of the cell,
 
 To read a run of digits at a glance, add `heatmap: true` to the block. A checked day is then filled with colour instead of checked — the colour of its track, or for a track without one, the colour of links in your theme: `mark: 9` is the colour itself, lower digits are more transparent, down to `mark: 0`, the faintest that still stands apart from an empty box. The digit itself is not written. A checked day with no digit, or with several entries, is filled to the full. A mark that is not a digit, such as 🔥, shows as usual, and so do empty and outlined boxes. `stroke` does nothing in a heatmap: a run of days shows by its colour.
 
-A track with regular tracks below it is filled by how much of the day was done: the tracks at the bottom of its tree checked that day, out of those due that day. All of them checked is the full colour, one of twenty the faintest. A track at the bottom is due on a day it is checked on, on a day its `recurrence` has come round by, or — never checked yet — from the day its note was made; once due, it stays due every day until it is checked. Such a cell shows no `mark`. On a day with nothing due below it, the cell is filled by its mark, as above.
+A track with a regular track at the bottom of its tree is filled by how much of the day was done: the tracks at the bottom of its tree checked that day, out of those due that day. All of them checked is the full colour, one of twenty the faintest. A track at the bottom is due on a day it is checked on, on a day its `recurrence` has come round by, or — never checked yet — from the day its note was made; once due, it stays due every day until it is checked. Such a cell shows no `mark`. On a day with nothing due below it, the cell is filled by its mark, as above. The periods are read by Dataview; without it every cell is filled by its mark.
 
 ### Entries as journal records
 
@@ -252,7 +252,7 @@ show: due
 > - A bare number is not a period. `1m` is a minute and `1y` is not understood; hours and minutes mean nothing in a table of days.
 > - A track with no `recurrence`, or with one that cannot be read, is not shown.
 > - The last checked day is looked for in the whole vault, not only in the days of the table, and a day checked by a track below counts — see "Tracks inside tracks".
-> - "Today" is the real today, wherever `start` and `days` put the window. In a checklist it is the day of the list — see "A checklist for the day".
+> - "Today" is the current day, counted from the hour set in **Day starts at**, wherever `start` and `days` put the window. In a checklist it is the day of the list — see "A checklist for the day".
 
 ### A checklist for the day
 
@@ -277,7 +277,7 @@ show: due
 > Want a click to check the box right away? **Click in a checklist** in the settings swaps the two gestures for checklists only: a plain click checks and unchecks, `Cmd`/`Ctrl` + click opens the entry.
 
 > [!note]
-> A list of today left open overnight does not write into yesterday: the first click after midnight draws it for the new day and changes nothing.
+> A list of today left open overnight does not write into yesterday: the first click after the new day begins draws it for that day and changes nothing.
 
 ### 4. Click a date
 
