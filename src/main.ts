@@ -1,4 +1,4 @@
-// Process Tracker — plugin entry point.
+// Process Tracker — plugin entry point ([[architecture]]).
 // Wires the pure layers together: parse -> select -> date grid -> render.
 
 import { Notice, Plugin, debounce, parseYaml } from "obsidian";
@@ -186,8 +186,8 @@ export default class ProcessTrackerPlugin extends Plugin {
 	}
 
 	/**
-	 * Renders one code block. State is never cached: the table is rebuilt from
-	 * the metadata cache on every render.
+	 * Renders one code block. Every render builds the table anew from the metadata cache; the
+	 * share book of a heatmap is built with it and lives only as long as the table does.
 	 */
 	private renderBlock(
 		source: string,

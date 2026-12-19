@@ -1,4 +1,4 @@
-// Process Tracker — date columns of the tracker table.
+// Process Tracker — date columns of the tracker table ([[date-grid]]).
 // Pure module: no Obsidian API, covered by test/grid.test.ts.
 
 import type { DateColumn, SortDirection } from "../model/types.ts";
@@ -95,9 +95,8 @@ export function formatMonthYear(column: DateColumn): string {
 }
 
 /**
- * Splits a caption back into its two parts, which are set in different faces:
- * the month in the heading font of the theme, the year in the face of the day
- * captions. Anything without a space stays whole, as the month.
+ * Splits a caption back into its two parts, the `{{month}}` and the `{{year}}` of the corner
+ * title ([[codeblock-syntax]]). Anything without a space stays whole, as the month.
  */
 export function splitMonthYear(label: string): { month: string; year: string } {
 	const cut = label.lastIndexOf(" ");

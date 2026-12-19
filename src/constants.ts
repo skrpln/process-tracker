@@ -1,4 +1,4 @@
-// Process Tracker — shared constants.
+// Process Tracker — shared constants ([[architecture]]).
 
 import type { PropertyNames } from "./model/types.ts";
 

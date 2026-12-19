@@ -1,4 +1,4 @@
-// Process Tracker — lifecycle of one rendered code block.
+// Process Tracker — lifecycle of one rendered code block ([[rendering#Замеры|rendering]]).
 
 import { MarkdownRenderChild } from "obsidian";
 import type { DateColumn } from "../model/types.ts";

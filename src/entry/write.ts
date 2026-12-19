@@ -1,5 +1,5 @@
 // Process Tracker — writing an entry: creating a note or a record, switching its `done`,
-// deleting it.
+// deleting it ([[entry]]).
 // Adapter module: the only place in the plugin that changes entries.
 
 import type { App, CachedMetadata, TFile } from "obsidian";
@@ -179,8 +179,9 @@ export async function setEntryDone(
  * `fill` is to `createRecord`: this module takes nothing but types from `obsidian`. What counts
  * as untouched is decided by `pristine.ts` against the template the track card names now.
  *
- * A note goes where Obsidian sends deleted files — the trash of the system or `.trash` of the
- * vault, as its settings say. A record is cut out of its journal, the rest of the note stays.
+ * A note goes as Obsidian's setting "Deleted files" says: to the trash of the system, to
+ * `.trash` of the vault, or for good. A record is cut out of its journal, the rest of the note
+ * stays.
  */
 export async function deleteEntry(
 	app: App,

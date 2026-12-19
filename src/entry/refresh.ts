@@ -1,5 +1,6 @@
 // Process Tracker — what a changed entry note does to the tables on screen.
-// Pure module: no Obsidian API and no DOM, covered by test/refresh.test.ts.
+// Pure module: no Obsidian API and no DOM, covered by test/refresh.test.ts
+// ([[entry#Правка мимо таблицы|entry]]).
 
 import type { Entry } from "../model/types.ts";
 import { byId, daysOf } from "./state.ts";

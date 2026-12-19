@@ -1,5 +1,5 @@
 // Process Tracker — entries: reading their properties, addressing them, indexing them by day.
-// Pure module: no Obsidian API, covered by test/entry.test.ts.
+// Pure module: no Obsidian API, covered by test/entry.test.ts ([[entry]]).
 
 import { toIsoDate } from "../dates/grid.ts";
 import type { CellState, Entry, EntryDays, PropertyNames, Standing } from "../model/types.ts";

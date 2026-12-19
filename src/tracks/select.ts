@@ -1,4 +1,4 @@
-// Process Tracker — filtering and ordering of track cards.
+// Process Tracker — filtering and ordering of track cards ([[track-selection]]).
 // Pure module: no Obsidian API, covered by test/select.test.ts.
 
 import type { SortSpec, TrackCard } from "../model/types.ts";

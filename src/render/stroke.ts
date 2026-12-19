@@ -1,4 +1,4 @@
-// Process Tracker — the thread under a streak of closed days.
+// Process Tracker — the thread under a streak of closed days ([[rendering#Ниточка|rendering]]).
 // Pure module: no DOM, covered by test/stroke.test.ts.
 
 import { shiftIsoDate } from "../dates/grid.ts";

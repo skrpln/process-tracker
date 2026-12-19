@@ -1,5 +1,5 @@
-// Process Tracker — reading track cards out of the Obsidian metadata cache.
-// Adapter module: the only place that knows about the vault.
+// Process Tracker — reading track cards out of the Obsidian metadata cache ([[track-selection]]).
+// Adapter module: turns one note into a track card, reads no file.
 
 import { getAllTags } from "obsidian";
 import type { App, TFile } from "obsidian";

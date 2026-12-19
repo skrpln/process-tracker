@@ -1,4 +1,4 @@
-// Process Tracker — plugin settings.
+// Process Tracker — plugin settings ([[architecture]]).
 // Pure module: the values and their cleanup; the tab that edits them is in settings-tab.ts.
 
 import { readAlign } from "./codeblock/parse.ts";

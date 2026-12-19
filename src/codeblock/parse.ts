@@ -1,4 +1,4 @@
-// Process Tracker — parsing of the `process-tracker` code block source.
+// Process Tracker — parsing of the `process-tracker` code block source ([[codeblock-syntax]]).
 // Pure module: no Obsidian API, covered by test/parse.test.ts.
 
 import { MAX_DAYS, MIN_WIDTH } from "../constants.ts";

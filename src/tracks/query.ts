@@ -1,5 +1,5 @@
 // Process Tracker — the `track` filter, split into the two halves Dataview takes apart.
-// Pure module: no Obsidian API, covered by test/query.test.ts.
+// Pure module: no Obsidian API, covered by test/query.test.ts ([[track-selection]]).
 
 /** The `track` value, split the way the Dataview API asks for it. */
 export interface TrackQuery {

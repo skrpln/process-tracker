@@ -1,5 +1,6 @@
 // Process Tracker — reading entries out of the Obsidian metadata cache: entry notes, and the
-// records of track journals. Adapter module: resolves links against the vault, reads no file.
+// records of track journals. Adapter module: resolves links against the vault, reads no file
+// ([[entry]]).
 
 import type { App, CachedMetadata, TFile } from "obsidian";
 import type { Entry, PropertyNames } from "../model/types.ts";

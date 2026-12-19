@@ -1,5 +1,5 @@
 // Process Tracker — which date columns the reader sees, and which year owns them.
-// Pure arithmetic: no DOM, covered by test/visible.test.ts.
+// Pure arithmetic: no DOM, covered by test/visible.test.ts ([[rendering#Замеры|rendering]]).
 
 export interface ViewportMetrics {
 	/** Horizontal scroll offset of the container. */

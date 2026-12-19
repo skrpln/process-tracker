@@ -1,4 +1,4 @@
-// Process Tracker — what a click on a cell asks for.
+// Process Tracker — what a click on a cell asks for ([[entry#Что делает клик|entry]]).
 // Pure module: no Obsidian API, covered by test/actions.test.ts.
 
 import type { CellState, ClickAction } from "../model/types.ts";

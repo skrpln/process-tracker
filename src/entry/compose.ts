@@ -1,5 +1,6 @@
 // Process Tracker — the name and the text of a new entry note.
-// Pure module: no Obsidian API, covered by test/compose.test.ts.
+// Pure module: no Obsidian API, covered by test/compose.test.ts
+// ([[entry#Создание свидетельства|entry]]).
 
 import type { PropertyNames } from "../model/types.ts";
 

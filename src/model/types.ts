@@ -1,4 +1,4 @@
-// Process Tracker — domain types shared across modules.
+// Process Tracker — domain types shared across modules ([[architecture]]).
 
 export type SortDirection = "asc" | "desc";
 

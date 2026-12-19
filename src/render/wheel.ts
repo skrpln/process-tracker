@@ -1,5 +1,6 @@
 // Process Tracker — the wheel over the table, turned into horizontal scrolling.
-// Pure arithmetic: no DOM, covered by test/wheel.test.ts.
+// Pure arithmetic: no DOM, covered by test/wheel.test.ts
+// ([[rendering#Колесо над таблицей|rendering]]).
 
 /** Pixels one line is worth when a wheel event counts in lines instead of pixels. */
 const LINE_PIXELS = 16;

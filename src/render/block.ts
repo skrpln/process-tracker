@@ -1,4 +1,5 @@
-// Process Tracker — one code block, drawn again in place when what it shows has changed.
+// Process Tracker — one code block, drawn again in place when what it shows has changed
+// ([[architecture]]).
 
 import { MarkdownRenderChild } from "obsidian";
 import type { Component } from "obsidian";

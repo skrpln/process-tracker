@@ -1,6 +1,6 @@
 // Process Tracker — the Dataview adapter behind the `track` parameter and the periods of
-// `show: due`. The only module that talks to the Dataview plugin; logic lives in
-// tracks/query.ts and tracks/due.ts.
+// `show: due` and of the heatmap share. The only module that talks to the Dataview plugin;
+// logic lives in tracks/query.ts, tracks/due.ts and tracks/share.ts ([[track-selection]]).
 
 import type { App } from "obsidian";
 import type { TrackCard } from "../model/types.ts";

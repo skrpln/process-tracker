@@ -1,4 +1,4 @@
-// Process Tracker — DOM rendering of the tracker table.
+// Process Tracker — DOM rendering of the tracker table ([[rendering]]).
 // Knows nothing about the vault: everything it needs comes as data.
 
 import { setIcon, setTooltip } from "obsidian";

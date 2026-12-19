@@ -1,5 +1,5 @@
 // Process Tracker — the pointer over the table or the checklist: clicks, previews, the list of
-// a day and the tree of the entries below its track.
+// a day and the tree of the entries below its track ([[rendering]]).
 
 import { Keymap, MarkdownRenderChild } from "obsidian";
 import type { App, HoverParent, HoverPopover } from "obsidian";
