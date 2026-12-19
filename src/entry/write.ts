@@ -180,8 +180,9 @@ export async function setEntryDone(
  * as untouched is decided by `pristine.ts` against the template the track card names now.
  *
  * A note goes as Obsidian's setting "Deleted files" says: to the trash of the system, to
- * `.trash` of the vault, or for good. A record is cut out of its journal, the rest of the note
- * stays.
+ * `.trash` of the vault, or for good. When the trash of the system refuses it, the note stays
+ * and Obsidian says so itself; the answer is then `false`, and the cell keeps its mark. A record
+ * is cut out of its journal, the rest of the note stays.
  */
 export async function deleteEntry(
 	app: App,
@@ -224,8 +225,7 @@ export async function deleteEntry(
 	if (!pristineNote(noteParts(await app.vault.read(file), parseYaml), given, own)) {
 		if (!(await ask(`"${file.basename}"`))) return false;
 	}
-	await app.fileManager.trashFile(file);
-	return true;
+	return app.fileManager.trashFile(file);
 }
 
 /** A note read into its properties and its text. */

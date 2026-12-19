@@ -98,6 +98,7 @@ function vaultWith(notes: Note[], folders: string[] = [], newFileFolder = "/"): 
 			trashFile: async (file: TFile) => {
 				byPath.delete(file.path);
 				trashed.push(file.path);
+				return true;
 			},
 			processFrontMatter: async (file: TFile, fn: (frontmatter: Record<string, unknown>) => void) => {
 				const note = byPath.get(file.path);
@@ -459,6 +460,17 @@ describe("deleteEntry", () => {
 		assert.deepEqual(vault.trashed, []);
 		assert.equal((await remove(vault, note.path, true)).gone, true);
 		assert.deepEqual(vault.trashed, [note.path]);
+	});
+
+	it("says a note is not gone when Obsidian could not trash it", async () => {
+		const note = {
+			path: "cleaning 2026-11-10.md",
+			content: "---\ndone: true\nmood:\n---\nNotes:\n",
+		};
+		const vault = vaultWith([templated, template, note]);
+		// What Obsidian answers when the trash of the system refuses the file.
+		vault.app.fileManager.trashFile = async () => false;
+		assert.deepEqual(await remove(vault, note.path, false), { gone: false, asked: [] });
 	});
 
 	it("asks about a note whose template is named but gone", async () => {
