@@ -8,6 +8,7 @@ import {
 	cellMark,
 	cellState,
 	countedEntries,
+	dayLevel,
 	daysOf,
 	entryId,
 	entryKey,
@@ -427,8 +428,9 @@ describe("shareLevel", () => {
 		assert.equal(shareLevel(0, 20), 0);
 	});
 
-	it("fills one of twenty the faintest too", () => {
-		assert.equal(shareLevel(1, 20), 0);
+	it("fills a day where something was done at least to 1: one of twenty is not nothing", () => {
+		assert.equal(shareLevel(1, 20), 1);
+		assert.equal(shareLevel(1, 100), 1);
 	});
 
 	it("fills half of it to the middle, a half rounded up", () => {
@@ -449,6 +451,37 @@ describe("shareLevel", () => {
 
 	it("leaves a day with nothing due to its mark", () => {
 		assert.equal(shareLevel(0, 0), null);
+	});
+});
+
+describe("dayLevel", () => {
+	const some = { done: 1, due: 4 };
+
+	it("fills a day with tracks due below it by their share, whatever the mark of a track below", () => {
+		assert.equal(dayLevel("done", null, null, some), 2);
+		assert.equal(dayLevel("done", "8", null, some), 2);
+	});
+
+	it("leaves the share to a day whose own entry has no digit", () => {
+		assert.equal(dayLevel("done", null, null, { done: 0, due: 3 }), 0);
+		assert.equal(dayLevel("done", "🔥", "🔥", some), 2);
+	});
+
+	it("fills a day whose own entry has a digit to that digit, over the share", () => {
+		assert.equal(dayLevel("done", "3", "3", some), 3);
+		assert.equal(dayLevel("done", "0", "0", { done: 4, due: 4 }), 0);
+	});
+
+	it("fills a day with nothing due below it by its mark, to the full without a digit", () => {
+		assert.equal(dayLevel("done", "4", "4", { done: 0, due: 0 }), 4);
+		assert.equal(dayLevel("done", null, null, { done: 0, due: 0 }), 9);
+		assert.equal(dayLevel("done", "6", null, null), 6);
+		assert.equal(dayLevel("done", null, null, null), 9);
+	});
+
+	it("fills no day that is not closed", () => {
+		assert.equal(dayLevel("draft", "7", "7", some), null);
+		assert.equal(dayLevel("empty", null, null, some), null);
 	});
 });
 

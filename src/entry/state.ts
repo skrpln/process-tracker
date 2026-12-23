@@ -289,8 +289,11 @@ export function cellMark(
 	return only.closed === null ? null : only.mark;
 }
 
-/** The deepest fill of a heatmap: the colour of the track itself ([[expectation]] §9). */
+/** The deepest fill of a heatmap: the strongest shade of the track colour ([[expectation]] §9). */
 export const MAX_HEAT = 9;
+
+/** A mark that sets the depth of a heatmap: one ASCII digit. */
+const DIGIT = /^[0-9]$/;
 
 /**
  * How deep a day of a heatmap is filled, 0 to `MAX_HEAT`, or `null` for a day that shows what
@@ -304,14 +307,41 @@ export const MAX_HEAT = 9;
  */
 export function heatLevel(state: CellState, mark: string | null): number | null {
 	if (state !== "done") return null;
-	return mark !== null && /^[0-9]$/.test(mark) ? Number(mark) : MAX_HEAT;
+	return mark !== null && DIGIT.test(mark) ? Number(mark) : MAX_HEAT;
 }
 
 /**
  * How deep a closed day of a heatmap is filled by its share ([[expectation]] §9): `done` of the
  * `due` tracks at the bottom below the row, as a part of `MAX_HEAT`, a half rounded up. Nothing
- * done is 0 and all done is `MAX_HEAT`; `null` — nothing was due, and the mark decides.
+ * done is 0, all done is `MAX_HEAT`, and anything done is at least 1: one of twenty is not
+ * nothing (decision of the operator, 2026-12-24, [[plan]] Phase 23). `null` — nothing was due.
  */
 export function shareLevel(done: number, due: number): number | null {
-	return due === 0 ? null : Math.round((done * MAX_HEAT) / due);
+	if (due === 0) return null;
+	if (done === 0) return 0;
+	return Math.max(1, Math.round((done * MAX_HEAT) / due));
+}
+
+/**
+ * How deep a day of a heatmap is filled, the share of the day and the marks taken together
+ * ([[expectation]] §9, decision of the operator, 2026-12-24, [[plan]] Phase 23). `mark` is the
+ * mark of the day with the entries below it, as `cellMark` gives it; `ownMark` the mark of the
+ * row's own entries alone; `share` the share of the row, `null` for a row with no regular
+ * track at the bottom below it.
+ *
+ * A day with tracks due below it is filled by their share, unless the row's own entry gives a
+ * digit: that digit sets the depth by hand. An own entry without a digit leaves the share as it
+ * is. A day with nothing due below it is left to its mark (`heatLevel`): a digit, or the full
+ * colour without one.
+ */
+export function dayLevel(
+	state: CellState,
+	mark: string | null,
+	ownMark: string | null,
+	share: { readonly done: number; readonly due: number } | null,
+): number | null {
+	if (state !== "done") return null;
+	const byShare = share === null ? null : shareLevel(share.done, share.due);
+	if (byShare === null) return heatLevel(state, mark);
+	return ownMark !== null && DIGIT.test(ownMark) ? Number(ownMark) : byShare;
 }

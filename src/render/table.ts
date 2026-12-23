@@ -10,10 +10,9 @@ import {
 	cellMark,
 	cellState,
 	countedEntries,
+	dayLevel,
 	entryId,
 	findEntries,
-	heatLevel,
-	shareLevel,
 	standingIn,
 } from "../entry/state.ts";
 import type { EntryIndex } from "../entry/state.ts";
@@ -819,12 +818,11 @@ function showDay(
 	const box = boxOf(cell);
 	if (box !== null) box.checked = state === "done";
 	const mark = cellMark(own, date, nested);
-	// A closed day of a row counted by its share is filled by the share, and the mark of one
-	// entry would say nothing about it; a day with nothing due is left to the mark
+	// A day with tracks due below it is filled by their share, or by the digit of the row's own
+	// entry; a day with nothing due is left to the mark
 	// ([[rendering#Хитмап по доле|Хитмап по доле]]).
-	const byShare = share === null || state !== "done" ? null : shareLevel(share.done, share.due);
 	const heatmap = cell.closest(`.${HEATMAP_CLASS}`) !== null;
-	const heat = heatmap ? (byShare ?? heatLevel(state, mark)) : null;
+	const heat = heatmap ? dayLevel(state, mark, cellMark(own, date), share) : null;
 	// A heatmap shows no marks: its cell is a patch the stylesheet paints by the state and the
 	// depth of the day, and the digit it is filled by is not written ([[rendering#Хитмап|Хитмап]]).
 	showMark(cell, heatmap ? null : mark);
