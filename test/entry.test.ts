@@ -407,11 +407,11 @@ describe("heatLevel", () => {
 		assert.equal(heatLevel("done", null), 9);
 	});
 
-	it("leaves a mark that is no digit to be shown as a mark", () => {
-		assert.equal(heatLevel("done", "🔥"), null);
-		assert.equal(heatLevel("done", "a"), null);
-		assert.equal(heatLevel("done", "3️⃣"), null);
-		assert.equal(heatLevel("done", "٣"), null);
+	it("fills a closed day with a mark that is no digit to the full: a heatmap shows no marks", () => {
+		assert.equal(heatLevel("done", "🔥"), 9);
+		assert.equal(heatLevel("done", "a"), 9);
+		assert.equal(heatLevel("done", "3️⃣"), 9);
+		assert.equal(heatLevel("done", "٣"), 9);
 	});
 
 	it("fills no day that is not closed, whatever its mark", () => {

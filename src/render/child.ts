@@ -5,10 +5,14 @@ import type { DateColumn } from "../model/types.ts";
 import { followsScroll } from "../codeblock/title.ts";
 import { formatMonthYear } from "../dates/grid.ts";
 import {
+	BODY_CLASS,
 	BOX_FILL_PROPERTY,
 	BOX_SHIFT_PROPERTY,
 	FILLED_CLASS,
 	FOLDED_ROW_CLASS,
+	HEAD_CLASS,
+	HEATMAP_CLASS,
+	LINE_CLASS,
 	MARK_ATTRIBUTE,
 	MARK_CLASS,
 	TRACK_COLOR_ATTRIBUTE,
@@ -41,7 +45,10 @@ const TRANSPARENT = "rgba(0, 0, 0, 0)";
  * The rows of a table that are laid out: a row folded under its parent is hidden, has no
  * height to give and no place to compare ([[nested-tracks]]).
  */
-const BODY_ROWS = `tbody tr:not(.${FOLDED_ROW_CLASS})`;
+const BODY_ROWS = `.${BODY_CLASS} > .${LINE_CLASS}:not(.${FOLDED_ROW_CLASS})`;
+
+/** The row of the head of each half: the corner, or the day captions. */
+const HEAD_ROWS = `.${HEAD_CLASS} > .${LINE_CLASS}`;
 
 /**
  * Runs what the table cannot do in CSS alone: keeps the rows of its two halves of one
@@ -253,7 +260,7 @@ export class TrackerRenderChild extends MarkdownRenderChild {
 		if (dates === null || names === null) return;
 
 		const rowHeight = this.matchHeights(BODY_ROWS, "--pt-row-height");
-		this.matchHeights("thead tr", "--pt-head-height");
+		this.matchHeights(HEAD_ROWS, "--pt-head-height");
 		// No layout yet: the block is rendered off screen, or the note is still opening.
 		if (rowHeight <= 0) return;
 
@@ -265,6 +272,9 @@ export class TrackerRenderChild extends MarkdownRenderChild {
 		this.checkDraft();
 		this.matchFrameShape(dates);
 		this.centreContent(dates);
+		// A heatmap shows no box and no mark, and its columns are of one width the stylesheet
+		// fixes, whatever the theme does ([[rendering#Хитмап|Хитмап]]): nothing to measure there.
+		if (this.frame.hasClass(HEATMAP_CLASS)) return;
 		this.centreBox(dates);
 
 		const width = columnWidth(
@@ -335,8 +345,8 @@ export class TrackerRenderChild extends MarkdownRenderChild {
 		};
 
 		const groups: [string, string][] = [
-			["tbody tr", "--pt-shift"],
-			["thead tr", "--pt-day-shift"],
+			[`.${BODY_CLASS} > .${LINE_CLASS}`, "--pt-shift"],
+			[HEAD_ROWS, "--pt-day-shift"],
 		];
 		for (const [selector, variable] of groups) {
 			const cells = Array.from(dates.querySelector(selector)?.children ?? []);
@@ -424,8 +434,10 @@ export class TrackerRenderChild extends MarkdownRenderChild {
 	 */
 	private inStep(): boolean {
 		const rows: HTMLElement[] = [];
-		for (const body of Array.from(this.frame.querySelectorAll<HTMLElement>("tbody"))) {
-			const laid = body.querySelectorAll<HTMLElement>(`:scope > tr:not(.${FOLDED_ROW_CLASS})`);
+		for (const body of Array.from(this.frame.querySelectorAll<HTMLElement>(`.${BODY_CLASS}`))) {
+			const laid = body.querySelectorAll<HTMLElement>(
+				`:scope > .${LINE_CLASS}:not(.${FOLDED_ROW_CLASS})`,
+			);
 			const last = laid.item(laid.length - 1);
 			if (last !== null) rows.push(last);
 		}

@@ -87,7 +87,7 @@ import { closedDays } from "./tracks/due.ts";
 import { trackParents } from "./tracks/links.ts";
 import { selectTracks } from "./tracks/select.ts";
 import { toTrackCard } from "./tracks/source.ts";
-import { outlineRows } from "./tracks/outline.ts";
+import { limitDepth, outlineRows } from "./tracks/outline.ts";
 import type { OutlineRow } from "./tracks/outline.ts";
 import { ShareBook } from "./tracks/share.ts";
 import type { BottomTrack } from "./tracks/share.ts";
@@ -484,12 +484,15 @@ export default class ProcessTrackerPlugin extends Plugin {
 
 		// Which of them stand where is the business of the tree: a row under its parent, a
 		// subtrack out of sight leaving its own in sight to the track above it.
+		// A depth cuts the rows only: the tracks below them stay among the descendants, and
+		// count in the cells and the shares of the rows above them.
 		const inSight = new Set(due.map((track) => track.path));
-		const laid = outlineRows(
+		const outline = outlineRows(
 			tree,
 			filtered.map((track) => track.path),
 			(path) => inSight.has(path),
-		).flatMap((row) => {
+		);
+		const laid = limitDepth(outline, options.depth).flatMap((row) => {
 			const card = cardOf.get(row.path);
 			return card === undefined ? [] : [{ row, card }];
 		});

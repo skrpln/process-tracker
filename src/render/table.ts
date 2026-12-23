@@ -3,7 +3,7 @@
 
 import { setIcon, setTooltip } from "obsidian";
 import { fillTitle, titleParts } from "../codeblock/title.ts";
-import { formatDay, formatMonthYear, splitMonthYear } from "../dates/grid.ts";
+import { formatDay, formatMonthYear, isWeekend, splitMonthYear } from "../dates/grid.ts";
 import { nestedEntries } from "../entry/nested.ts";
 import type { CellRef, RowRef } from "../entry/refresh.ts";
 import {
@@ -160,6 +160,59 @@ export const HEATMAP_CLASS = "process-tracker--heatmap";
  */
 export const HEAT_ATTRIBUTE = "data-heat";
 
+/**
+ * Class of the caption of a Saturday or a Sunday. A heatmap shows only these captions; the
+ * others come up under the pointer ([[rendering#Хитмап|Хитмап]]).
+ */
+export const WEEKEND_CLASS = "process-tracker--weekend";
+
+/**
+ * The elements a tracker is built of. A table is two real tables, which a theme dresses as it
+ * dresses every table of the vault ([[rendering]]). A heatmap is built of elements of its own:
+ * its sizes are fixed, and a theme that styles tables — their width, the padding of a cell, the
+ * grid — has nothing to take hold of (decision of the operator, 2026-12-23, [[plan]] Phase 25).
+ * Both are laid out alike, so everything that reads the tracker reads it by its classes.
+ */
+interface Layout {
+	table: "table" | "div";
+	head: "thead" | "div";
+	body: "tbody" | "div";
+	row: "tr" | "div";
+	heading: "th" | "div";
+	cell: "td" | "div";
+	/** Whether a cell holds a checkbox; a heatmap fills its cells and shows no box. */
+	boxes: boolean;
+}
+
+const TABLE_LAYOUT: Layout = {
+	table: "table",
+	head: "thead",
+	body: "tbody",
+	row: "tr",
+	heading: "th",
+	cell: "td",
+	boxes: true,
+};
+
+const HEATMAP_LAYOUT: Layout = {
+	table: "div",
+	head: "div",
+	body: "div",
+	row: "div",
+	heading: "div",
+	cell: "div",
+	boxes: false,
+};
+
+/** Class of the head of each half of the tracker: the corner, or the day captions. */
+export const HEAD_CLASS = "process-tracker__head";
+
+/** Class of the body of each half: the rows of names, or the rows of cells. */
+export const BODY_CLASS = "process-tracker__body";
+
+/** Class of a row of either half, in the head and in the body. */
+export const LINE_CLASS = "process-tracker__line";
+
 /** Class of the slot before a track name in such a frame: a triangle, or room for one. */
 export const FOLD_CLASS = "process-tracker__fold";
 
@@ -288,9 +341,10 @@ export interface ThemeProbe {
  * theme built on transparency has none to give. Two tables have nothing to hide: the
  * columns live in their own zone and never reach the names ([[rendering]]).
  *
- * Both halves stay real `<table>` elements, so a theme dresses the tracker the way it
- * dresses every other table of the vault. What the two tables cannot agree on by
- * themselves — the height of a row — the render child measures and sets for both.
+ * In a table both halves stay real `<table>` elements, so a theme dresses the tracker the way
+ * it dresses every other table of the vault; a heatmap is built of elements of its own, which no
+ * theme lays out (`Layout`). What the two halves cannot agree on by themselves — the height of a
+ * row — the render child measures and sets for both.
  */
 export function renderTracker(container: HTMLElement, view: TrackerView): TrackerElements | null {
 	const root = container.createDiv({ cls: "process-tracker" });
@@ -305,24 +359,25 @@ export function renderTracker(container: HTMLElement, view: TrackerView): Tracke
 	if (view.outline !== null) frame.addClass(OUTLINE_CLASS);
 	if (view.heatmap) frame.addClass(HEATMAP_CLASS);
 
-	const names = frame.createEl("table", {
+	const layout = view.heatmap ? HEATMAP_LAYOUT : TABLE_LAYOUT;
+	const names = frame.createEl(layout.table, {
 		cls: "process-tracker__table process-tracker__names",
 	});
-	const captionCell = renderNamesHead(names, view.columns[0], view.title);
-	renderNamesBody(names, view.tracks, view.outline);
+	const captionCell = renderNamesHead(names, view.columns[0], view.title, layout);
+	renderNamesBody(names, view.tracks, view.outline, layout);
 
 	// The line stands between the tables as an element of its own, so it is always exactly
 	// where they meet, however wide the first one is ([[rendering]]).
 	const resizer = frame.createDiv({ cls: RESIZER_CLASS });
 
 	const scroll = frame.createDiv({ cls: SCROLL_CLASS });
-	const dates = scroll.createEl("table", {
+	const dates = scroll.createEl(layout.table, {
 		cls: "process-tracker__table process-tracker__dates",
 	});
-	const probe = renderProbe(dates);
-	renderColumnWidths(dates, view.columns.length);
-	renderDatesHead(dates, view.columns, view.dailyNotes, view.dailyNotesCreatable);
-	renderDatesBody(dates, view);
+	const probe = renderProbe(dates, layout);
+	renderColumnWidths(dates, view.columns.length, layout);
+	renderDatesHead(dates, view.columns, view.dailyNotes, view.dailyNotesCreatable, layout);
+	renderDatesBody(dates, view, layout);
 	if (view.outline !== null) foldRows(frame, view.unfolded);
 
 	return { frame, resizer, scroll, captionCell, probe };
@@ -346,8 +401,8 @@ export function setNamesWidth(frame: HTMLElement, width: number | null): void {
  * the table is where it has to be: a theme may style a checkbox in a table differently from
  * one in a paragraph, and an answer from the wrong neighbourhood is worse than none.
  */
-function renderProbe(table: HTMLTableElement): ThemeProbe {
-	const probe = table.createEl("caption", { cls: PROBE_CLASS });
+function renderProbe(table: HTMLElement, layout: Layout): ThemeProbe {
+	const probe = table.createEl(layout === TABLE_LAYOUT ? "caption" : "div", { cls: PROBE_CLASS });
 	const color = probe.createDiv({ cls: PROBE_COLOR_CLASS });
 	const box = probe.createEl("input", { cls: "task-list-item-checkbox", type: "checkbox" });
 	// The draft box is dressed exactly as a draft cell is, so the comparison answers the real
@@ -370,9 +425,9 @@ function renderProbe(table: HTMLTableElement): ThemeProbe {
  * The stylesheet computes that width from the number of date columns, which only
  * the renderer knows.
  */
-function renderColumnWidths(table: HTMLTableElement, dateColumns: number): void {
+function renderColumnWidths(table: HTMLElement, dateColumns: number, layout: Layout): void {
 	table.style.setProperty("--pt-date-columns", String(dateColumns));
-	if (dateColumns === 0) return;
+	if (dateColumns === 0 || layout.table !== "table") return;
 
 	table.createEl("colgroup").createEl("col", {
 		cls: "process-tracker__col-date",
@@ -386,26 +441,29 @@ function renderColumnWidths(table: HTMLTableElement, dateColumns: number): void 
  * can carry it away — the render child only rewrites it as the columns go by.
  */
 function renderNamesHead(
-	table: HTMLTableElement,
+	table: HTMLElement,
 	first: DateColumn | undefined,
 	title: string,
+	layout: Layout,
 ): HTMLElement {
 	const cell = table
-		.createEl("thead")
-		.createEl("tr")
-		.createEl("th", { cls: "process-tracker__period" });
+		.createEl(layout.head, { cls: HEAD_CLASS })
+		.createEl(layout.row, { cls: LINE_CLASS })
+		.createEl(layout.heading, { cls: "process-tracker__period" });
 	renderPeriodCaption(cell, title, first === undefined ? "" : formatMonthYear(first));
 	return cell;
 }
 
 function renderNamesBody(
-	table: HTMLTableElement,
+	table: HTMLElement,
 	tracks: TrackCard[],
 	outline: readonly OutlineRow[] | null,
+	layout: Layout,
 ): void {
-	const body = table.createEl("tbody");
+	const body = table.createEl(layout.body, { cls: BODY_CLASS });
 	tracks.forEach((track, index) => {
-		renderTrackCell(body.createEl("tr"), track, outline?.[index] ?? null);
+		const row = body.createEl(layout.row, { cls: LINE_CLASS });
+		renderTrackCell(row, track, outline?.[index] ?? null, layout);
 	});
 }
 
@@ -414,19 +472,23 @@ function renderNamesBody(
  * and a caption is the day alone — the month and the year belong to the corner.
  */
 function renderDatesHead(
-	table: HTMLTableElement,
+	table: HTMLElement,
 	columns: DateColumn[],
 	dailyNotes: ReadonlyMap<string, string>,
 	creatable: boolean,
+	layout: Layout,
 ): void {
-	const row = table.createEl("thead").createEl("tr");
+	const row = table
+		.createEl(layout.head, { cls: HEAD_CLASS })
+		.createEl(layout.row, { cls: LINE_CLASS });
 	for (const column of columns) {
-		const cell = row.createEl("th", {
+		const cell = row.createEl(layout.heading, {
 			cls: "process-tracker__date",
 			attr: { "data-date": column.iso },
 		});
 		renderDayCaption(cell, formatDay(column), dailyNotes.get(column.iso) ?? null, creatable);
 		if (column.isToday) cell.addClass("is-today");
+		if (isWeekend(column)) cell.addClass(WEEKEND_CLASS);
 	}
 }
 
@@ -475,10 +537,10 @@ export function dressDayCaption(cell: HTMLElement, dailyNote: string): void {
 	renderDayCaption(cell, text, dailyNote, false);
 }
 
-function renderDatesBody(table: HTMLTableElement, view: TrackerView): void {
-	const body = table.createEl("tbody");
+function renderDatesBody(table: HTMLElement, view: TrackerView, layout: Layout): void {
+	const body = table.createEl(layout.body, { cls: BODY_CLASS });
 	for (const track of view.tracks) {
-		const row = body.createEl("tr");
+		const row = body.createEl(layout.row, { cls: LINE_CLASS });
 		const below = view.descendants.get(track.path) ?? NO_TRACKS;
 		dressRow(row, track, below, view.trackColor);
 
@@ -489,7 +551,7 @@ function renderDatesBody(table: HTMLTableElement, view: TrackerView): void {
 		});
 		const thread = rowStroke(row, view, day);
 		view.columns.forEach((column, index) => {
-			renderCheckCell(row, track, column, day(column.iso), thread[index] ?? null);
+			renderCheckCell(row, track, column, day(column.iso), thread[index] ?? null, layout);
 		});
 	}
 }
@@ -532,7 +594,7 @@ interface Day {
  * reading the vault again.
  */
 function rowStroke(
-	row: HTMLTableRowElement,
+	row: HTMLElement,
 	view: TrackerView,
 	day: (date: string) => Day,
 ): (StrokeMark | null)[] {
@@ -633,11 +695,12 @@ export function unpaintRow(row: HTMLElement): void {
  * click listener on top of it opened the note twice.
  */
 function renderTrackCell(
-	row: HTMLTableRowElement,
+	row: HTMLElement,
 	track: TrackCard,
 	place: OutlineRow | null,
+	layout: Layout,
 ): void {
-	const cell = row.createEl("th", { cls: "process-tracker__track" });
+	const cell = row.createEl(layout.heading, { cls: "process-tracker__track" });
 	if (place !== null) renderFold(row, cell, place);
 	cell.createEl("a", {
 		cls: "internal-link",
@@ -653,7 +716,7 @@ function renderTrackCell(
  * row. The triangle is the one Obsidian folds its own trees with; `foldRows` turns it
  * ([[nested-tracks]]).
  */
-function renderFold(row: HTMLTableRowElement, cell: HTMLElement, place: OutlineRow): void {
+function renderFold(row: HTMLElement, cell: HTMLElement, place: OutlineRow): void {
 	row.setAttr(OUTLINE_ATTRIBUTE, place.key);
 	row.setAttr(DEPTH_ATTRIBUTE, place.depth);
 	cell.style.setProperty(DEPTH_PROPERTY, String(place.depth));
@@ -691,13 +754,14 @@ function renderFold(row: HTMLTableRowElement, cell: HTMLElement, place: OutlineR
  * The click itself is handled once for the whole table, by `CellPointerChild`.
  */
 function renderCheckCell(
-	row: HTMLTableRowElement,
+	row: HTMLElement,
 	track: TrackCard,
 	column: DateColumn,
 	day: Day,
 	stroke: StrokeMark | null,
+	layout: Layout,
 ): void {
-	const cell = row.createEl("td", {
+	const cell = row.createEl(layout.cell, {
 		cls: CELL_CLASS,
 		attr: { "data-date": column.iso, "data-track": track.path },
 	});
@@ -705,11 +769,10 @@ function renderCheckCell(
 	markStroke(cell, stroke);
 
 	// The checkbox is wrapped for the same reason as the day number: the wrapper is ours,
-	// so centring it never has to argue with the way a theme styles a checkbox.
-	cell.createDiv({ cls: SLOT_CLASS }).createEl("input", {
-		cls: "task-list-item-checkbox",
-		type: "checkbox",
-	});
+	// so centring it never has to argue with the way a theme styles a checkbox. In a heatmap
+	// the wrapper alone is the patch of colour, and there is no box.
+	const slot = cell.createDiv({ cls: SLOT_CLASS });
+	if (layout.boxes) slot.createEl("input", { cls: "task-list-item-checkbox", type: "checkbox" });
 	showDay(cell, day.own, day.nested, day.share);
 }
 
@@ -760,11 +823,11 @@ function showDay(
 	// entry would say nothing about it; a day with nothing due is left to the mark
 	// ([[rendering#Хитмап по доле|Хитмап по доле]]).
 	const byShare = share === null || state !== "done" ? null : shareLevel(share.done, share.due);
-	const heat =
-		cell.closest(`.${HEATMAP_CLASS}`) === null ? null : (byShare ?? heatLevel(state, mark));
-	// A filled day of a heatmap shows a sign with no glyph: the patch stands where the box
-	// stood, as a mark does, and the digit it is filled by is not written ([[rendering]]).
-	showMark(cell, heat === null ? mark : "");
+	const heatmap = cell.closest(`.${HEATMAP_CLASS}`) !== null;
+	const heat = heatmap ? (byShare ?? heatLevel(state, mark)) : null;
+	// A heatmap shows no marks: its cell is a patch the stylesheet paints by the state and the
+	// depth of the day, and the digit it is filled by is not written ([[rendering#Хитмап|Хитмап]]).
+	showMark(cell, heatmap ? null : mark);
 	if (heat === null) cell.removeAttribute(HEAT_ATTRIBUTE);
 	else cell.setAttr(HEAT_ATTRIBUTE, heat);
 	if (box === cell) showTask(cell.parentElement, state);
@@ -968,7 +1031,7 @@ export function foldKeyOf(target: EventTarget | null): string | null {
 	const element = target as HTMLElement | null;
 	if (element === null || typeof element.closest !== "function") return null;
 	const fold = element.closest(`.${FOLD_CLASS}.${COLLAPSE_ICON_CLASS}`);
-	return fold?.closest("tr")?.getAttribute(OUTLINE_ATTRIBUTE) ?? null;
+	return fold?.closest(`.${LINE_CLASS}`)?.getAttribute(OUTLINE_ATTRIBUTE) ?? null;
 }
 
 /**
@@ -981,10 +1044,10 @@ export function foldKeyOf(target: EventTarget | null): string | null {
  */
 export function foldRows(frame: HTMLElement, unfolded: ReadonlySet<string>): void {
 	const names = Array.from(
-		frame.querySelectorAll<HTMLElement>(".process-tracker__names tbody tr"),
+		frame.querySelectorAll<HTMLElement>(`.process-tracker__names .${BODY_CLASS} > .${LINE_CLASS}`),
 	);
 	const dates = Array.from(
-		frame.querySelectorAll<HTMLElement>(".process-tracker__dates tbody tr"),
+		frame.querySelectorAll<HTMLElement>(`.process-tracker__dates .${BODY_CLASS} > .${LINE_CLASS}`),
 	);
 	const rows = names.map((row) => ({
 		key: row.getAttribute(OUTLINE_ATTRIBUTE) ?? "",

@@ -86,6 +86,16 @@ const MONTH_NAMES = [
 ];
 
 /**
+ * Whether the day of a column is a Saturday or a Sunday: the days a heatmap captions
+ * ([[rendering#Хитмап|Хитмап]]). The column holds the local calendar date, and the date is
+ * made from it, so the answer is the same in every time zone.
+ */
+export function isWeekend(column: DateColumn): boolean {
+	const weekday = new Date(column.year, column.month - 1, column.day).getDay();
+	return weekday === 0 || weekday === 6;
+}
+
+/**
  * Caption above the pinned column: month and year of a column, in English, lower case.
  * The day captions carry no month, so this caption is always shown and follows
  * the scroll — see `captionLabel`.

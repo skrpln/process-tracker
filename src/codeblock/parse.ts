@@ -59,6 +59,7 @@ const KNOWN_KEYS = [
 	"show",
 	"view",
 	"subtracks",
+	"depth",
 	"heatmap",
 ];
 
@@ -75,6 +76,7 @@ const TABLE_ONLY_KEYS = [
 	"width",
 	"daily_note_dir",
 	"subtracks",
+	"depth",
 	"heatmap",
 ];
 
@@ -83,6 +85,9 @@ const TABLE_ONLY_KEYS = [
  * shows by its colour, with no thread through it ([[expectation]] §4).
  */
 const HEATMAP_IGNORED_KEYS = ["stroke"];
+
+/** What a table without subtracks does without: it has no levels of rows to cut. */
+const FLAT_IGNORED_KEYS = ["depth"];
 
 /** Parses `key: value` lines of a code block into tracker options. */
 export function parseCodeBlock(source: string): ParseResult {
@@ -103,6 +108,7 @@ export function parseCodeBlock(source: string): ParseResult {
 		show: DEFAULT_SHOW,
 		view: DEFAULT_VIEW,
 		subtracks: DEFAULT_SUBTRACKS,
+		depth: null,
 		heatmap: DEFAULT_HEATMAP,
 	};
 	const seen = new Set<string>();
@@ -149,11 +155,15 @@ export function parseCodeBlock(source: string): ParseResult {
 
 /**
  * The parameters this block has no use for: a checklist reads none of a table's
- * ([[checklist-view]]), and a heatmap draws no thread.
+ * ([[checklist-view]]), a heatmap draws no thread, and a table without subtracks has no levels
+ * of rows for a depth to cut.
  */
 function ignoredKeys(options: TrackerOptions): readonly string[] {
 	if (options.view === "checklist") return TABLE_ONLY_KEYS;
-	return options.heatmap ? HEATMAP_IGNORED_KEYS : [];
+	return [
+		...(options.heatmap ? HEATMAP_IGNORED_KEYS : []),
+		...(options.subtracks ? [] : FLAT_IGNORED_KEYS),
+	];
 }
 
 function applyParameter(
@@ -177,6 +187,7 @@ function applyParameter(
 	if (key === "show") options.show = parseShow(value, warnings);
 	if (key === "view") options.view = parseView(value, warnings);
 	if (key === "subtracks") options.subtracks = parseSubtracks(value, warnings);
+	if (key === "depth") options.depth = parseDepth(value, warnings);
 	if (key === "heatmap") options.heatmap = parseHeatmap(value, warnings);
 }
 
@@ -218,6 +229,20 @@ export function parseSubtracks(value: string, warnings: string[] = []): boolean 
 
 	warnings.push(`Unknown value "subtracks: ${value}", "${DEFAULT_SUBTRACKS}" is used.`);
 	return DEFAULT_SUBTRACKS;
+}
+
+/**
+ * `depth: <levels>` — how many levels of rows a table of subtracks draws: 1 is the top level
+ * alone, 2 the top level and the rows right under it ([[nested-tracks#Строки субтреков|Строки
+ * субтреков]]). Only a whole number from 1 is a depth; anything else is said out loud and leaves
+ * the depth open, as a block without the line has it.
+ */
+export function parseDepth(value: string, warnings: string[] = []): number | null {
+	const depth = /^\d+$/.test(value) ? Number(value) : 0;
+	if (depth >= 1) return depth;
+
+	warnings.push(`"depth: ${value}" is not a positive integer, ignored.`);
+	return null;
 }
 
 /**

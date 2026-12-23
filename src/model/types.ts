@@ -84,6 +84,12 @@ export interface TrackerOptions {
 	 */
 	subtracks: boolean;
 	/**
+	 * How many levels of rows a table of subtracks draws; the tracks below them still count in
+	 * the cells of their rows ([[nested-tracks]]). `null` — every level. A table without
+	 * subtracks and a checklist ignore it.
+	 */
+	depth: number | null;
+	/**
 	 * Whether a closed cell of a table is filled with the colour of its track instead of
 	 * checked, as deep as its digit mark says ([[expectation]] §9). A checklist ignores it.
 	 */

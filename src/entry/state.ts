@@ -298,13 +298,13 @@ export const MAX_HEAT = 9;
  * gives it.
  *
  * Only a closed day is filled. Its mark is the depth when it is a digit — `0` to `9`, the one
- * sign a mark is cut to. A closed day with no mark, or of several entries, which shows no mark,
- * is filled to the full. A mark that is no digit — an emoji, a letter — is shown as it is.
+ * sign a mark is cut to. Every other closed day is filled to the full: one with no mark, one of
+ * several entries, which shows no mark, and one whose mark is no digit — a heatmap shows no
+ * marks (decision of the operator, 2026-12-23, [[plan]] Phase 25).
  */
 export function heatLevel(state: CellState, mark: string | null): number | null {
 	if (state !== "done") return null;
-	if (mark === null) return MAX_HEAT;
-	return /^[0-9]$/.test(mark) ? Number(mark) : null;
+	return mark !== null && /^[0-9]$/.test(mark) ? Number(mark) : MAX_HEAT;
 }
 
 /**

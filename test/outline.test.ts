@@ -1,7 +1,7 @@
 // Unit tests for the rows of a table with subtracks: what stands under what, and what is in sight.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { outlineRows, visibleRows } from "../src/tracks/outline.ts";
+import { limitDepth, outlineRows, visibleRows } from "../src/tracks/outline.ts";
 import type { OutlineRow } from "../src/tracks/outline.ts";
 import { buildTrackTree } from "../src/tracks/tree.ts";
 import type { TrackLinks } from "../src/tracks/tree.ts";
@@ -167,5 +167,43 @@ describe("visibleRows", () => {
 			true,
 			true,
 		]);
+	});
+});
+
+describe("limitDepth", () => {
+	const ALL = ["bedding.md", "dusting.md", "harmony.md", "home.md", "purchases.md"];
+
+	it("keeps the rows of the first levels and takes the triangle off the last of them", () => {
+		assert.deepEqual(shape(limitDepth(outlineRows(HOME, ALL), 2)), [
+			"0 home.md +",
+			"1 harmony.md",
+			"1 purchases.md",
+		]);
+	});
+
+	it("keeps the top level alone at a depth of 1", () => {
+		assert.deepEqual(shape(limitDepth(outlineRows(HOME, ALL), 1)), ["0 home.md"]);
+	});
+
+	it("leaves the rows as they are when the depth is open or deeper than the tree", () => {
+		const rows = outlineRows(HOME, ALL);
+		assert.deepEqual(limitDepth(rows, null), rows);
+		assert.deepEqual(limitDepth(rows, 3), rows);
+		assert.deepEqual(limitDepth(rows, 10), rows);
+	});
+
+	it("counts the levels of the rows: a subtrack lifted over a hidden one stands a level up", () => {
+		const shown = (path: string) => path !== "harmony.md";
+		assert.deepEqual(shape(limitDepth(outlineRows(HOME, ALL, shown), 2)), [
+			"0 home.md +",
+			"1 bedding.md",
+			"1 dusting.md",
+			"1 purchases.md",
+		]);
+	});
+
+	it("keeps the keys the memory of what is unfolded knows the rows by", () => {
+		const keys = limitDepth(outlineRows(HOME, ALL), 2).map((row) => row.key);
+		assert.deepEqual(keys, ["home.md", "home.md\nharmony.md", "home.md\npurchases.md"]);
 	});
 });

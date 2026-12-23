@@ -325,7 +325,7 @@ body.theme-light .process-tracker {
 }
 
 /* A row under a folded one, in both halves of the table. */
-.process-tracker .process-tracker__table tr.process-tracker--folded {
+.process-tracker .process-tracker__table .process-tracker__line.process-tracker--folded {
 	display: none;
 }
 
@@ -363,7 +363,7 @@ body.theme-light .process-tracker {
  * The selector has to outweigh `body .markdown-preview-view a.internal-link`, which is how a
  * theme reaches the links of a note — and a table of the plugin stands in a note.
  */
-.process-tracker .process-tracker__dates thead a.process-tracker__day {
+.process-tracker .process-tracker__dates .process-tracker__head a.process-tracker__day {
 	font-weight: inherit;
 	line-height: inherit;
 	padding: 0;
@@ -455,35 +455,139 @@ body.theme-light .process-tracker {
 }
 
 /*
- * A heatmap ([[expectation]] §9). A closed day is a patch of the colour of its track — the
- * `track_color` of the card or the block on a coloured row, and otherwise the colour the theme
- * gives its links — as opaque as its digit says: 9 is the colour itself, every lower digit more
- * transparent, 0 the faintest, still apart from an empty box. Whatever stands behind the cell
- * shows through: the page, a row the theme highlights under the pointer.
+ * A heatmap ([[expectation]] §9, [[rendering#Хитмап|Хитмап]]). It is not a table: the render
+ * builds it of elements of its own, rows of fixed squares, and nothing here leans on how a theme
+ * lays out a table. A theme dresses every table of a note — Minimal gives each one
+ * `width: auto`, which undoes the widths of the columns, Nostromo pads every cell by 0.75rem
+ * with `!important` — and a heatmap built of table cells came out as the theme wanted, not as
+ * the operator decided. Decision of the operator (2026-12-23, [[plan]], Phase 25): the heatmap
+ * is drawn by the plugin itself.
  *
- * Decisions of the operator after a look at the first versions (2026-11-28). The colour of
- * links, not of checkmarks: a theme may darken its checkbox against the page — Minimal does, by
- * 5 % of lightness in the dark. And transparency, after mixing with the page and with white were
- * both tried: in a dark theme a transparent patch over a dark page looks as a mix with the page
- * does, and neighbouring digits differ by about 2.4 in Oklab ΔE instead of about 5 towards
- * white — the operator found it better looking all the same.
+ * Its sizes are fixed: a column is 14 px, a patch 12 px, a track name and a day caption 11 px.
+ * A month of 31 columns, 434 px, fits the line of a note without scrolling, and every month
+ * looks alike; the render child measures no column width here.
  *
- * The patch is the sign of a mark with no glyph, so it stands where the box stands and is as
- * big. Its corners are those of the box, so an empty day, a draft and a filled day are one
- * shape.
+ * A cell shows no box. The slot of the cell is the patch: a closed day in the step of the scale
+ * its depth says; an empty day a neutral grey of the theme; a draft an empty square outlined in
+ * the colour of a draft.
+ *
+ * The colour of a closed day is the `track_color` of the card or the block on a coloured row,
+ * and otherwise the colour the theme gives its links (decision of the operator after a look at
+ * the first heatmap, 2026-11-28: of links, not of checkmarks). Only the hue of that colour is
+ * taken. Lightness and chroma come from a fixed scale of ten steps in OKLCH, one for a dark theme
+ * and one for a light one, so that neighbouring steps stand apart in every theme and for any
+ * track colour, and a patch is opaque. Decision of the operator (2026-12-23, [[plan]], Phase 25):
+ * her specification of the palette. In a dark theme the steps go from a dim, muted 0 to a bright,
+ * full 9; in a light one from a pale 0 to a deep 9. A colour with almost no chroma, a grey,
+ * keeps none: its scale is of lightness alone. An empty day is a neutral grey of the theme,
+ * without hue.
+ *
+ * Relative colour syntax needs Chromium 119. An older Obsidian build keeps the scale it had
+ * before: the colour by transparency, 15 % at 0 to the whole of it at 9.
  */
 .process-tracker__frame.process-tracker--heatmap {
+	--pt-col-date: 14px;
+	--pt-heat-patch: 12px;
+	--pt-heat-text-size: 11px;
 	--pt-heat-color: var(--link-color, var(--text-accent, var(--interactive-accent, currentColor)));
+	--pt-heat-empty: color-mix(in srgb, var(--text-normal) 7%, transparent);
+	/* The outline of a draft, the same mix as a draft box takes; the captions wear it too. */
+	--pt-heat-quiet: color-mix(in srgb, var(--checkbox-border-color) 45%, var(--pt-draft-tint));
 }
 
 .process-tracker__frame.process-tracker--heatmap .process-tracker--colored {
 	--pt-heat-color: var(--pt-track-color);
 }
 
-.process-tracker .process-tracker__dates .process-tracker__cell[data-heat] .process-tracker__mark {
-	width: var(--checkbox-size, 1em);
+.process-tracker .process-tracker--heatmap .process-tracker__table {
+	display: block;
+	font-size: var(--pt-heat-text-size);
+	line-height: var(--pt-col-date);
+}
+
+/* A row of either half: the cells of the dates stand side by side, one column each. */
+.process-tracker .process-tracker--heatmap .process-tracker__line {
+	display: flex;
+}
+
+/*
+ * The heads of the two halves stand on one line: the render child gives them one height, and
+ * each caption sits at the bottom of it.
+ */
+.process-tracker .process-tracker--heatmap .process-tracker__head > .process-tracker__line {
+	height: var(--pt-head-height, auto);
+	align-items: flex-end;
+	font-family: var(--font-interface);
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__body > .process-tracker__line {
+	height: var(--pt-col-date);
+}
+
+/*
+ * The corner: the title of the block, in the caption face and size it has in a table. The
+ * padding underneath lifts it, as it lifts the day captions, off the rows.
+ */
+.process-tracker .process-tracker--heatmap .process-tracker__period {
+	flex: 1 1 auto;
 	min-width: 0;
-	border-radius: var(--checkbox-radius, 4px);
+	padding-bottom: calc(var(--size-2-1) + 3px);
+	font-size: var(--pt-caption-size);
+	line-height: 1;
+	color: var(--text-normal);
+}
+
+/*
+ * The names: no grid, only the line that parts them from the days. A long name is cut, as in a
+ * table, and a subtrack stands in by its level.
+ */
+.process-tracker .process-tracker--heatmap .process-tracker__track {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding-inline: var(--size-2-2);
+	border-right: 1px solid var(--pt-border);
+	font-family: var(--font-text);
+}
+
+.process-tracker__frame.process-tracker--subtracks.process-tracker--heatmap .process-tracker__track {
+	padding-inline-start: calc(var(--size-2-2) + var(--pt-depth, 0) * var(--pt-fold-width));
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__fold svg {
+	width: 10px;
+	height: 10px;
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__cell,
+.process-tracker .process-tracker--heatmap .process-tracker__date {
+	flex: 0 0 var(--pt-col-date);
+	width: var(--pt-col-date);
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__cell {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__slot {
+	width: var(--pt-heat-patch);
+	height: var(--pt-heat-patch);
+	border-radius: 2px;
+	translate: none;
+	background-color: var(--pt-heat-empty);
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__cell[data-state="draft"] .process-tracker__slot {
+	background-color: transparent;
+	box-shadow: inset 0 0 0 1px var(--pt-heat-quiet);
+}
+
+/*
+ * The scale an older build keeps, where relative colour syntax is not supported: the colour by
+ * transparency, 15 % at 0, then even steps up to the whole of it at 9.
+ */
+.process-tracker .process-tracker--heatmap .process-tracker__cell[data-heat] .process-tracker__slot {
 	background-color: color-mix(
 		in srgb,
 		var(--pt-heat-color) var(--pt-heat-share, 100%),
@@ -491,7 +595,6 @@ body.theme-light .process-tracker {
 	);
 }
 
-/* The depth of a day: 15 % of the colour at 0, then even steps up to the whole of it at 9. */
 .process-tracker .process-tracker__cell[data-heat="0"] { --pt-heat-share: 15%; }
 .process-tracker .process-tracker__cell[data-heat="1"] { --pt-heat-share: 24%; }
 .process-tracker .process-tracker__cell[data-heat="2"] { --pt-heat-share: 34%; }
@@ -502,6 +605,89 @@ body.theme-light .process-tracker {
 .process-tracker .process-tracker__cell[data-heat="7"] { --pt-heat-share: 81%; }
 .process-tracker .process-tracker__cell[data-heat="8"] { --pt-heat-share: 91%; }
 .process-tracker .process-tracker__cell[data-heat="9"] { --pt-heat-share: 100%; }
+
+/*
+ * The scale in OKLCH. A step is a pair: lightness `--pt-heat-l` and chroma `--pt-heat-c`; the hue
+ * is the hue of the track colour. The pairs are set by hand, so that the distance between
+ * neighbours (ΔE in OKLab) is near even, 4–5 in a dark theme and 5–6 in a light one, and 0 → 1
+ * is not shorter than the mean step. In a dark theme lightness stops at 0.76 and chroma at 0.14:
+ * a blue or a red lighter and fuller than that leaves sRGB, gets clipped, and 8 and 9 merge.
+ *
+ * The chroma of a step is scaled by how coloured the track colour is: none below 0.02, all of it
+ * from 0.03 on. A grey track colour gets a grey scale of lightness alone.
+ *
+ * An empty day is the theme's own mix of text and page with its chroma taken away: a neutral
+ * grey, a little apart from the page, that level 0 parts from by its hue and its lightness.
+ */
+@supports (color: oklch(from red l c h)) {
+	.process-tracker__frame.process-tracker--heatmap {
+		--pt-heat-empty: oklch(from color-mix(in srgb, var(--text-normal) 7%, var(--background-primary)) l 0 h);
+	}
+
+	.process-tracker .process-tracker--heatmap .process-tracker__cell[data-heat] .process-tracker__slot {
+		background-color: oklch(
+			from var(--pt-heat-color)
+			var(--pt-heat-l)
+			calc(var(--pt-heat-c) * clamp(0, (c - 0.02) * 100, 1))
+			h
+		);
+	}
+
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="0"] { --pt-heat-l: 0.36; --pt-heat-c: 0.045; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="1"] { --pt-heat-l: 0.41; --pt-heat-c: 0.06; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="2"] { --pt-heat-l: 0.455; --pt-heat-c: 0.073; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="3"] { --pt-heat-l: 0.5; --pt-heat-c: 0.086; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="4"] { --pt-heat-l: 0.545; --pt-heat-c: 0.098; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="5"] { --pt-heat-l: 0.59; --pt-heat-c: 0.109; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="6"] { --pt-heat-l: 0.635; --pt-heat-c: 0.119; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="7"] { --pt-heat-l: 0.68; --pt-heat-c: 0.128; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="8"] { --pt-heat-l: 0.72; --pt-heat-c: 0.135; }
+	.theme-dark .process-tracker .process-tracker__cell[data-heat="9"] { --pt-heat-l: 0.76; --pt-heat-c: 0.14; }
+
+	.theme-light .process-tracker .process-tracker__cell[data-heat="0"] { --pt-heat-l: 0.91; --pt-heat-c: 0.04; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="1"] { --pt-heat-l: 0.855; --pt-heat-c: 0.06; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="2"] { --pt-heat-l: 0.8; --pt-heat-c: 0.08; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="3"] { --pt-heat-l: 0.745; --pt-heat-c: 0.1; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="4"] { --pt-heat-l: 0.69; --pt-heat-c: 0.12; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="5"] { --pt-heat-l: 0.635; --pt-heat-c: 0.135; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="6"] { --pt-heat-l: 0.58; --pt-heat-c: 0.15; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="7"] { --pt-heat-l: 0.525; --pt-heat-c: 0.16; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="8"] { --pt-heat-l: 0.47; --pt-heat-c: 0.17; }
+	.theme-light .process-tracker .process-tracker__cell[data-heat="9"] { --pt-heat-l: 0.42; --pt-heat-c: 0.175; }
+}
+
+/*
+ * The captions of a heatmap. Only Saturday and Sunday are shown, in the quiet colour of a draft
+ * outline; the caption of any other day comes up while the pointer is over it, and the caption
+ * of a day with a daily note lights up in the colour of links — the link is there all the time,
+ * as in a table. A hidden caption keeps its place, so the pointer finds it over its column.
+ *
+ * A caption is not clipped: a face wider than 14 px for two digits spills over its neighbours,
+ * which are hidden, rather than losing a digit.
+ */
+.process-tracker .process-tracker--heatmap .process-tracker__date {
+	padding-bottom: calc(var(--size-2-1) + 3px);
+	line-height: 1;
+	text-align: center;
+	white-space: nowrap;
+	overflow: visible;
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__dates .process-tracker__day {
+	visibility: hidden;
+	translate: none;
+	color: var(--pt-heat-quiet);
+	text-decoration: none;
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__date.process-tracker--weekend .process-tracker__day,
+.process-tracker .process-tracker--heatmap .process-tracker__date:hover .process-tracker__day {
+	visibility: visible;
+}
+
+.process-tracker .process-tracker--heatmap .process-tracker__date:hover a.process-tracker__day {
+	color: var(--link-color, var(--text-accent));
+}
 
 /*
  * A day with no daily note, where a click offers to create one. It looks like every other

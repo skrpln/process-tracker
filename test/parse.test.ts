@@ -5,6 +5,7 @@ import {
 	parseAlign,
 	parseCodeBlock,
 	parseColor,
+	parseDepth,
 	parseEntries,
 	parseFolder,
 	parseShow,
@@ -38,6 +39,7 @@ describe("parseCodeBlock", () => {
 			show: "all",
 			view: "table",
 			subtracks: false,
+			depth: null,
 			heatmap: false,
 		});
 		assert.deepEqual(warnings, []);
@@ -456,6 +458,41 @@ describe("subtracks", () => {
 		const warnings: string[] = [];
 		assert.equal(parseSubtracks("yes", warnings), false);
 		assert.equal(warnings.length, 1);
+	});
+});
+
+describe("depth", () => {
+	it("leaves the depth open until the block names one", () => {
+		assert.equal(parseCodeBlock("subtracks: true").options.depth, null);
+	});
+
+	it("reads a whole number from 1", () => {
+		assert.equal(parseCodeBlock("subtracks: true\ndepth: 2").options.depth, 2);
+		assert.equal(parseCodeBlock("subtracks: true\ndepth: 1").options.depth, 1);
+		assert.equal(parseCodeBlock("depth: 12\nsubtracks: true").options.depth, 12);
+	});
+
+	it("warns about anything else and leaves the depth open", () => {
+		for (const value of ["0", "-1", "2.5", "two", "2 levels"]) {
+			const { options, warnings } = parseCodeBlock(`subtracks: true\ndepth: ${value}`);
+			assert.equal(options.depth, null, value);
+			assert.deepEqual(warnings, [`"depth: ${value}" is not a positive integer, ignored.`]);
+		}
+	});
+
+	it("warns on its own, so the same value can be checked outside a block", () => {
+		const warnings: string[] = [];
+		assert.equal(parseDepth("deep", warnings), null);
+		assert.equal(warnings.length, 1);
+	});
+
+	it("says nothing in a table without subtracks, which has no levels to cut", () => {
+		assert.deepEqual(parseCodeBlock("depth: deep").warnings, []);
+		assert.deepEqual(parseCodeBlock("depth: deep\nsubtracks: false").warnings, []);
+	});
+
+	it("says nothing in a checklist, which reads no parameter of a table", () => {
+		assert.deepEqual(parseCodeBlock("subtracks: true\ndepth: 0\nview: checklist").warnings, []);
 	});
 });
 

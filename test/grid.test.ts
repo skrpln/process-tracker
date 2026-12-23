@@ -7,6 +7,7 @@ import {
 	dayMoved,
 	formatDay,
 	formatMonthYear,
+	isWeekend,
 	splitMonthYear,
 	toDayTime,
 	toIsoDate,
@@ -181,5 +182,22 @@ describe("dayMoved", () => {
 		const start = new Date(2026, 10, 5);
 		assert.equal(dayMoved(start, "2026-11-05", new Date(2026, 10, 13)), false);
 		assert.equal(dayMoved(start, "2026-11-05", new Date(2027, 0, 1)), false);
+	});
+});
+
+describe("isWeekend", () => {
+	/** The column of one day of December 2026, which begins on a Tuesday. */
+	const december = (day: number) =>
+		buildDateColumns({ start: new Date(2026, 11, day), today: new Date(2026, 11, 23), days: 1, order: "asc" })[0];
+
+	it("names Saturday and Sunday", () => {
+		assert.equal(isWeekend(december(5)), true);
+		assert.equal(isWeekend(december(6)), true);
+		assert.equal(isWeekend(december(26)), true);
+		assert.equal(isWeekend(december(27)), true);
+	});
+
+	it("leaves out the days from Monday to Friday", () => {
+		for (const day of [1, 2, 3, 4, 7, 28, 31]) assert.equal(isWeekend(december(day)), false);
 	});
 });

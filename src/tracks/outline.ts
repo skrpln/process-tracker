@@ -109,6 +109,22 @@ function subtracksInSight(
 }
 
 /**
+ * The rows of the first `depth` levels ([[expectation]] §12): the rows deeper are not drawn, and
+ * a row of the last level drawn has no triangle — nothing under it would unfold. Only the rows
+ * are cut: the tracks below them stay in the tree and count in the cells of their rows. `null`
+ * — every level.
+ *
+ * The level is that of the row as laid: a subtrack lifted over one out of sight stands a level
+ * up, and is counted there.
+ */
+export function limitDepth(rows: readonly OutlineRow[], depth: number | null): OutlineRow[] {
+	if (depth === null) return [...rows];
+	return rows
+		.filter((row) => row.depth < depth)
+		.map((row) => (row.folds && row.depth === depth - 1 ? { ...row, folds: false } : row));
+}
+
+/**
  * Which rows are in sight, row for row: a row of the top level always, any other one when
  * every row above it is unfolded. `unfolded` holds the keys of the unfolded rows.
  *
